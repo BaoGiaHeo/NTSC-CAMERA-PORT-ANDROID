@@ -440,7 +440,7 @@
       recordStarted:'SP · BẮT ĐẦU QUAY', recordStopped:'DỪNG QUAY · {time}', nightEnabled:'NIGHT VISION · XANH NHẠT', nightDisabled:'ĐÃ TẮT NIGHT VISION',
       frontCamera:'CAMERA TRƯỚC', rearCamera:'CAMERA SAU', importPrefix:'ĐÃ CHỌN · ', filterControls:'ĐIỀU KHIỂN BỘ LỌC NTSC',
       osdOn:'ĐÃ BẬT OSD', osdOff:'ĐÃ TẮT OSD', scan60:'60I · 30 FPS', scan30:'30P · 30 FPS', aspectLocked:'TỶ LỆ PREVIEW · KHÓA 4:3',
-      qualityPrefix:'ĐỘ PHÂN GIẢI · ', ntscEngine:'BỘ MÁY NTSC / VHS', effectIntensity:'CƯỜNG ĐỘ HIỆU ỨNG', effectPreset:'KIỂU HIỆU ỨNG', vhs:'VHS', clean:'SẠCH', reset:'ĐẶT LẠI', fisheye:'MẮT CÁ / SIÊU RỘNG', ultraWideId:'ID CAMERA SIÊU RỘNG',
+      qualityPrefix:'ĐỘ PHÂN GIẢI · ', ntscEngine:'BỘ MÁY NTSC / VHS', effectIntensity:'CƯỜNG ĐỘ HIỆU ỨNG', effectPreset:'KIỂU HIỆU ỨNG', vhs:'VHS', clean:'SẠCH', reset:'ĐẶT LẠI', fisheye:'MẮT CÁ / SIÊU RỘNG', ultraWideId:'ID CAMERA SIÊU RỘNG', flashToggle:'BẬT / TẮT FLASH', filterPresets:'BỘ LỌC NTSC', filterPresetHelp:'Chọn một kiểu xử lý NTSC đã tinh chỉnh; mở cài đặt để chỉnh noise và VHS.', trackingNoise:'TRACKING / WAVE', compositeNoise:'COMPOSITE NOISE', chromaNoise:'CHROMA NOISE', snowNoise:'SNOW / STATIC', headSwitching:'HEAD SWITCHING', ringing:'RINGING / HALO', chromaSmear:'CHROMA SMEAR', edgeWave:'EDGE WAVE', trackingDescription:'Tracking mạnh, nhiễu head-switching và băng không ổn định.', originalDescription:'Hiệu ứng NTSC mặc định của ntsc-rs.', ninetiesDescription:'Chroma mềm, smear băng và nhiễu camcorder kiểu thập niên 90.',
     },
     en: {
       railLeft:'Left controls', preview:'Camera preview', quickSettings:'Quick settings', cameraControls:'Camera controls',
@@ -455,7 +455,7 @@
       recordStarted:'SP · RECORDING', recordStopped:'RECORD STOP · {time}', nightEnabled:'NIGHT VISION · PALE GREEN', nightDisabled:'NIGHT VISION OFF',
       frontCamera:'FRONT CAMERA', rearCamera:'REAR CAMERA', importPrefix:'IMPORTED · ', filterControls:'NTSC FILTER CONTROLS',
       osdOn:'OSD OUTPUT ON', osdOff:'OSD OUTPUT OFF', scan60:'60I · 30 FPS', scan30:'30P · 30 FPS', aspectLocked:'PREVIEW ASPECT · 4:3 LOCKED',
-      qualityPrefix:'VIDEO QUALITY · ', ntscEngine:'NTSC / VHS ENGINE', effectIntensity:'EFFECT INTENSITY', effectPreset:'EFFECT PRESET', vhs:'VHS', clean:'CLEAN', reset:'RESET', fisheye:'FISHEYE / ULTRA-WIDE', ultraWideId:'ULTRA-WIDE CAMERA ID',
+      qualityPrefix:'VIDEO QUALITY · ', ntscEngine:'NTSC / VHS ENGINE', effectIntensity:'EFFECT INTENSITY', effectPreset:'EFFECT PRESET', vhs:'VHS', clean:'CLEAN', reset:'RESET', fisheye:'FISHEYE / ULTRA-WIDE', ultraWideId:'ULTRA-WIDE CAMERA ID', flashToggle:'TOGGLE FLASH', filterPresets:'NTSC FILTER PRESETS', filterPresetHelp:'Choose a tuned NTSC look. Open settings for noise and VHS controls.', trackingNoise:'TRACKING / WAVE', compositeNoise:'COMPOSITE NOISE', chromaNoise:'CHROMA NOISE', snowNoise:'SNOW / STATIC', headSwitching:'HEAD SWITCHING', ringing:'RINGING / HALO', chromaSmear:'CHROMA SMEAR', edgeWave:'EDGE WAVE', trackingDescription:'Strong tracking bands, head-switching noise and tape instability.', originalDescription:'Default ntsc-rs NTSC look.', ninetiesDescription:'Soft chroma, stronger tape smear and 1990s camcorder noise.',
     },
     ja: {
       railLeft:'左側コントロール', preview:'カメラプレビュー', quickSettings:'クイック設定', cameraControls:'カメラ操作',
@@ -470,7 +470,7 @@
       recordStarted:'SP · 録画開始', recordStopped:'録画停止 · {time}', nightEnabled:'ナイトビジョン · 淡い緑色', nightDisabled:'ナイトビジョン オフ',
       frontCamera:'フロントカメラ', rearCamera:'リアカメラ', importPrefix:'選択済み · ', filterControls:'NTSCフィルター設定',
       osdOn:'OSD出力オン', osdOff:'OSD出力オフ', scan60:'60I · 30 FPS', scan30:'30P · 30 FPS', aspectLocked:'プレビュー比率 · 4:3固定',
-      qualityPrefix:'映像品質 · ', ntscEngine:'NTSC / VHS エンジン', effectIntensity:'エフェクト強度', effectPreset:'エフェクトプリセット', vhs:'VHS', clean:'クリーン', reset:'リセット', fisheye:'魚眼 / 超広角', ultraWideId:'超広角カメラ ID',
+      qualityPrefix:'映像品質 · ', ntscEngine:'NTSC / VHS エンジン', effectIntensity:'エフェクト強度', effectPreset:'エフェクトプリセット', vhs:'VHS', clean:'クリーン', reset:'リセット', fisheye:'魚眼 / 超広角', ultraWideId:'超広角カメラ ID', flashToggle:'フラッシュ切替', filterPresets:'NTSCフィルター', filterPresetHelp:'NTSCプリセットを選び、設定でノイズやVHS効果を調整します。', trackingNoise:'TRACKING / WAVE', compositeNoise:'COMPOSITE NOISE', chromaNoise:'CHROMA NOISE', snowNoise:'SNOW / STATIC', headSwitching:'HEAD SWITCHING', ringing:'RINGING / HALO', chromaSmear:'CHROMA SMEAR', edgeWave:'EDGE WAVE', trackingDescription:'強いトラッキングとヘッド切替ノイズ。', originalDescription:'ntsc-rsの標準NTSC効果。', ninetiesDescription:'90年代ビデオカメラ風の色にじみとテープノイズ。',
     }
   };
   const translations = i18n;
@@ -500,9 +500,12 @@
 
   const state = {
     mode: 'photo', recording: false, seconds: 0, timer: null,
-    nightVision: false, osd: 1, osdEnabled: true, dateEnabled: true,
-    zoom: 1, fpsMode: '60i', qualityIndex: 0, camera: 'back', battery: null, language: 'vi',
-    fisheye: false, fisheyeAvailable: false, maxZoom: 24, aspect: '4:3', ntscEnabled: true, ntscVhsPreset: true, effectStrength: 55
+    nightVision: false, flash: false, osd: 1, osdEnabled: true, dateEnabled: true,
+    zoom: 1, fpsMode: '30p', qualityIndex: 0, qualityAvailable: [true, true, true],
+    camera: 'back', battery: null, language: 'vi',
+    fisheye: false, fisheyeAvailable: false, maxZoom: 24, aspect: '4:3',
+    ntscEnabled: true, ntscPreset: 1, effectStrength: 55,
+    tuning: { tracking: 42, compositeNoise: 30, chromaNoise: 35, snow: 15, headSwitching: 45, ringing: 45, chromaSmear: 50, edgeWave: 45 }
   };
   try { state.language = localStorage.getItem('ntsc-camera-language') || 'vi'; } catch (_) {}
   if (!translations[state.language]) state.language = 'vi';
@@ -524,12 +527,12 @@
   function timeParts(now = new Date()) {
     const month = now.toLocaleString('en-US', { month: 'short' }).toUpperCase();
     const day = now.getDate();
-    const year = String(now.getFullYear()).slice(-2);
+    const year = '89';
     const hours = now.getHours();
     const suffix = hours >= 12 ? 'PM' : 'AM';
     const hour12 = hours % 12 || 12;
     const minute = String(now.getMinutes()).padStart(2, '0');
-    return { date: `${month} ${day} '${year}`, time: `${suffix} ${hour12}:${minute}` };
+    return { date: `${month}  ${day} '${year}`, time: `${suffix}  ${hour12}:${minute}` };
   }
   function tapeLabel() { return state.recording ? 'SP' : 'LP'; }
   function renderStatus() {
@@ -546,7 +549,14 @@
     $('sampleDate2').parentElement.style.display = state.dateEnabled ? '' : 'none';
     $('tapeStatus').textContent = `${tapeLabel()} · ${state.recording ? tr('recording') : tr('standby')}`;
     $('nightSetting').textContent = state.nightVision ? tr('nightOn') : tr('nightOff');
+    $('nightVisionEnabled').checked = state.nightVision;
+    $('flashSetting').textContent = state.flash ? 'ON' : 'OFF';
+    $('flashButton').classList.toggle('active', state.flash);
+    $('flashButton').setAttribute('aria-pressed', String(state.flash));
     $('qualitySetting').textContent = qualities[state.qualityIndex].setting;
+    $('qualityButton').textContent = qualities[state.qualityIndex].label;
+    $('qualityButton').setAttribute('aria-label', tr('qualityPrefix') + qualities[state.qualityIndex].setting);
+    $('qualityButton').disabled = state.qualityAvailable.filter(Boolean).length <= 1;
     const zoomLabel = state.fisheye ? (window.__fisheyeEquivalent || 0.5).toFixed(1) + 'X FISH' : state.zoom.toFixed(1) + 'X';
     $('stateReadout').textContent = 'OSD ' + state.osd + ' · ' + tapeLabel() + ' · ' + zoomLabel;
     $('zoomRange').disabled = state.fisheye;
@@ -554,8 +564,11 @@
     $('zoomRange').value = String(state.zoom);
     $('osdSample1').style.opacity = state.osd === 1 ? '1' : '.55';
     $('osdSample2').style.opacity = state.osd === 2 ? '1' : '.55';
+    $('presetTracking').classList.toggle('active', state.ntscPreset === 0);
+    $('presetOriginal').classList.toggle('active', state.ntscPreset === 1);
+    $('preset90s').classList.toggle('active', state.ntscPreset === 2);
   }
-  function setMode(mode) {
+    function setMode(mode) {
     state.mode = mode;
     $('photoMode').classList.toggle('selected', mode === 'photo');
     $('videoMode').classList.toggle('selected', mode === 'video');
@@ -576,14 +589,21 @@
   }
   function setNightVision(enabled) {
     state.nightVision = enabled;
-    $('preview').classList.toggle('night-vision', enabled);
-    try { window.AndroidCameraBridge && window.AndroidCameraBridge.setNightVision(enabled); } catch (_) {}
+    $('nightVisionEnabled').checked = enabled;
     $('osdSample1').classList.toggle('night-sample', enabled);
     $('osdSample2').classList.toggle('night-sample', enabled);
-    $('flashButton').classList.toggle('active', enabled);
-    $('flashButton').setAttribute('aria-pressed', String(enabled));
+    try { window.AndroidCameraBridge && window.AndroidCameraBridge.setNightVision(enabled); } catch (_) {}
     renderStatus();
-    toast(enabled ? tr('nightEnabled') : tr('nightDisabled'));
+  }
+  function setFlash(enabled) {
+    try {
+      if (window.AndroidCameraBridge) window.AndroidCameraBridge.setFlash(enabled);
+      else {
+        state.flash = false;
+        renderStatus();
+        toast('CAMERA BRIDGE NOT AVAILABLE');
+      }
+    } catch (_) { toast('FLASH CONTROL FAILED'); }
   }
   function syncNativeOsdSettings() {
     try {
@@ -595,9 +615,50 @@
   function syncRealtimeNtscSettings() {
     try {
       if (window.AndroidCameraBridge && typeof window.AndroidCameraBridge.setNtscSettings === 'function') {
-        window.AndroidCameraBridge.setNtscSettings(state.ntscEnabled, state.effectStrength, state.ntscVhsPreset);
+        const t = state.tuning;
+        window.AndroidCameraBridge.setNtscSettings(
+          state.ntscEnabled, state.effectStrength, state.ntscPreset,
+          t.tracking, t.compositeNoise, t.chromaNoise, t.snow,
+          t.headSwitching, t.ringing, t.chromaSmear, t.edgeWave
+        );
       }
     } catch (_) {}
+  }
+  const presetValues = {
+    0: { strength: 78, tracking: 100, compositeNoise: 36, chromaNoise: 28, snow: 68, headSwitching: 100, ringing: 30, chromaSmear: 32, edgeWave: 24 },
+    1: { strength: 55, tracking: 42, compositeNoise: 30, chromaNoise: 35, snow: 15, headSwitching: 45, ringing: 45, chromaSmear: 50, edgeWave: 45 },
+    2: { strength: 68, tracking: 58, compositeNoise: 58, chromaNoise: 82, snow: 24, headSwitching: 62, ringing: 56, chromaSmear: 92, edgeWave: 72 }
+  };
+  const tuningControls = [
+    ['tracking','tuningTracking'], ['compositeNoise','tuningCompositeNoise'],
+    ['chromaNoise','tuningChromaNoise'], ['snow','tuningSnow'],
+    ['headSwitching','tuningHeadSwitching'], ['ringing','tuningRinging'],
+    ['chromaSmear','tuningChromaSmear'], ['edgeWave','tuningEdgeWave']
+  ];
+  function syncTuningControls() {
+    tuningControls.forEach(([key,id]) => {
+      $(id).value = String(state.tuning[key]);
+      $(id + 'Value').textContent = String(state.tuning[key]);
+    });
+    $('effectStrength').value = String(state.effectStrength);
+    $('effectStrengthValue').textContent = String(state.effectStrength);
+    $('ntscEnabled').checked = state.ntscEnabled;
+    renderStatus();
+  }
+  function setPreset(preset) {
+    state.ntscEnabled = true;
+    state.ntscPreset = preset;
+    const values = presetValues[preset];
+    state.effectStrength = values.strength;
+    state.tuning = {
+      tracking: values.tracking, compositeNoise: values.compositeNoise,
+      chromaNoise: values.chromaNoise, snow: values.snow,
+      headSwitching: values.headSwitching, ringing: values.ringing,
+      chromaSmear: values.chromaSmear, edgeWave: values.edgeWave
+    };
+    syncTuningControls();
+    syncRealtimeNtscSettings();
+    renderStatus();
   }
   function setOsd(style) {
     state.osd = style;
