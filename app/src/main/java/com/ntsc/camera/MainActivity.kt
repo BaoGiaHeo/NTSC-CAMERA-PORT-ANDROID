@@ -651,13 +651,15 @@ class MainActivity : ComponentActivity() {
     private fun updateRealtimeNtsc(
         enabled: Boolean, strength: Int, preset: Int,
         tracking: Int, compositeNoise: Int, chromaNoise: Int, snow: Int,
-        headSwitching: Int, ringing: Int, chromaSmear: Int, edgeWave: Int
+        headSwitching: Int, ringing: Int, chromaSmear: Int, edgeWave: Int,
+        brightness: Int, contrast: Int, saturation: Int, scanlines: Int, vignette: Int, rgbShift: Int
     ) {
         ntscRealtimeEnabled = enabled
         ntscRealtimeStrength = strength.coerceIn(0, 100)
         ntscRealtimePreset = preset.coerceIn(0, 2)
         ntscRealtimeTuning = intArrayOf(
-            tracking, compositeNoise, chromaNoise, snow, headSwitching, ringing, chromaSmear, edgeWave
+            tracking, compositeNoise, chromaNoise, snow, headSwitching, ringing, chromaSmear, edgeWave,
+            brightness, contrast, saturation, scanlines, vignette, rgbShift
         ).map { it.coerceIn(0, 100) / 100f }.toFloatArray()
     }
 
@@ -675,6 +677,7 @@ class MainActivity : ComponentActivity() {
                         // OSD first, so the NTSC pass smears it like real tape.
                         if (useOsd) drawOsd(bitmap, osdStyle, useDate)
                         if (flags != 0) bitmap = applyNtsc(bitmap, flags, tapeSpeed, strength, ntscRealtimeTuning)
+                        bitmap = applyPhotoLook(bitmap, ntscRealtimeTuning)
                         val savedUri = savePhoto(bitmap)
                         rememberRecentMedia(savedUri, displayName(savedUri), "image/jpeg", bitmap)
                         bitmap.recycle()
@@ -698,11 +701,55 @@ class MainActivity : ComponentActivity() {
         bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
         for (i in pixels.indices) {
             val c = pixels[i]
-            val y = (Color.red(c) * 0.299f + Color.green(c) * 0.587f + Color.blue(c) * 0.114f)
-            val green = (y * 1.18f).toInt().coerceIn(0, 255)
-            pixels[i] = Color.rgb((green * 0.35f).toInt().coerceIn(0, 255), green, (green * 0.28f).toInt().coerceIn(0, 255))
+            val y = (Color.red(c) * 0.299f + Color.green(c) * 0.587f + Color.blue(c) * 0.114f) / 255f
+            val enhanced = (kotlin.math.sqrt(y) * 255f).toInt().coerceIn(0, 255)
+            pixels[i] = Color.rgb((enhanced * 0.24f).toInt(), enhanced, (enhanced * 0.16f).toInt())
         }
         bitmap.setPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    }
+
+    /** Additional live-look controls are also applied to still photos. */
+    private fun applyPhotoLook(bitmap: Bitmap, settings: FloatArray): Bitmap {
+        val brightness = ((settings.getOrNull(8) ?: 0.5f) - 0.5f) * 0.55f
+        val contrast = 0.55f + (settings.getOrNull(9) ?: 0.5f) * 0.90f
+        val saturation = (settings.getOrNull(10) ?: 0.5f) * 2f
+        val scanlines = (settings.getOrNull(11) ?: 0f) * 0.20f
+        val vignette = (settings.getOrNull(12) ?: 0f) * 0.70f
+        val shift = ((settings.getOrNull(13) ?: 0f) * 5f).toInt()
+        if (kotlin.math.abs(brightness) < 0.001f && kotlin.math.abs(contrast - 1f) < 0.01f &&
+            kotlin.math.abs(saturation - 1f) < 0.01f && scanlines < 0.001f && vignette < 0.001f && shift == 0) return bitmap
+        val width = bitmap.width
+        val height = bitmap.height
+        val source = IntArray(width * height)
+        val output = IntArray(source.size)
+        bitmap.getPixels(source, 0, width, 0, 0, width, height)
+        for (y in 0 until height) {
+            val scan = if (y % 2 == 1) 1f - scanlines else 1f
+            for (x in 0 until width) {
+                val index = y * width + x
+                val redX = (x + shift).coerceIn(0, width - 1)
+                val blueX = (x - shift).coerceIn(0, width - 1)
+                val original = source[index]
+                var r = Color.red(source[y * width + redX]).toFloat() / 255f
+                var g = Color.green(original).toFloat() / 255f
+                var b = Color.blue(source[y * width + blueX]).toFloat() / 255f
+                val luma = r * 0.299f + g * 0.587f + b * 0.114f
+                r = luma + (r - luma) * saturation
+                g = luma + (g - luma) * saturation
+                b = luma + (b - luma) * saturation
+                r = ((r - 0.5f) * contrast + 0.5f + brightness).coerceIn(0f, 1f) * scan
+                g = ((g - 0.5f) * contrast + 0.5f + brightness).coerceIn(0f, 1f) * scan
+                b = ((b - 0.5f) * contrast + 0.5f + brightness).coerceIn(0f, 1f) * scan
+                val nx = (x.toFloat() / max(1, width - 1) - 0.5f) * 2f
+                val ny = (y.toFloat() / max(1, height - 1) - 0.5f) * 2f
+                val edge = (nx * nx + ny * ny).coerceIn(0f, 1f)
+                val shade = 1f - vignette * edge * 0.65f
+                output[index] = Color.rgb((r * shade * 255f).toInt().coerceIn(0,255),
+                    (g * shade * 255f).toInt().coerceIn(0,255), (b * shade * 255f).toInt().coerceIn(0,255))
+            }
+        }
+        bitmap.setPixels(output, 0, width, 0, 0, width, height)
+        return bitmap
     }
 
     private fun applyNtsc(original: Bitmap, flags: Int, tapeSpeed: Int, strength: Float, tuning: FloatArray): Bitmap {
@@ -1125,9 +1172,11 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun setNtscSettings(
             enabled: Boolean, strength: Int, preset: Int,
             tracking: Int, compositeNoise: Int, chromaNoise: Int, snow: Int,
-            headSwitching: Int, ringing: Int, chromaSmear: Int, edgeWave: Int
+            headSwitching: Int, ringing: Int, chromaSmear: Int, edgeWave: Int,
+            brightness: Int, contrast: Int, saturation: Int, scanlines: Int, vignette: Int, rgbShift: Int
         ) {
-            updateRealtimeNtsc(enabled, strength, preset, tracking, compositeNoise, chromaNoise, snow, headSwitching, ringing, chromaSmear, edgeWave)
+            updateRealtimeNtsc(enabled, strength, preset, tracking, compositeNoise, chromaNoise, snow,
+                headSwitching, ringing, chromaSmear, edgeWave, brightness, contrast, saturation, scanlines, vignette, rgbShift)
         }
 
         @JavascriptInterface fun takePhoto(flags: Int, tapeSpeed: Int, strength: Float, useOsd: Boolean, osdStyle: Int, useDate: Boolean) {
