@@ -435,6 +435,18 @@ class MainActivity : ComponentActivity() {
         val front = infos.count { it.lensFacing == CameraSelector.LENS_FACING_FRONT }
         val available = fisheyeCandidate != null
         notifyJs("onNativeCameraInfo", "${rear},${front},${available},${String.format(Locale.US, "%.2f", fisheyeEquivalent)}")
+        val selectedInfo = infos.firstOrNull { info ->
+            if (fisheyeEnabled && fisheyeCandidate != null)
+                Camera2CameraInfo.from(info).cameraId == fisheyeCandidate!!.logicalId
+            else info.lensFacing == lensFacing
+        }
+        val supported = try {
+            selectedInfo?.let { Recorder.getVideoCapabilities(it).getSupportedQualities(DynamicRange.SDR) }.orEmpty()
+        } catch (_: Throwable) { emptyList() }
+        val qualityFlags = if (supported.isEmpty()) "true,true,true" else
+            "${Quality.SD in supported},${Quality.HD in supported},${Quality.FHD in supported}"
+        notifyJs("onNativeQualityInfo", "$qualityFlags,$qualityIndex")
+        notifyJs("onNativeFlashChanged", flashEnabled.toString())
         notifyJs("onNativeFisheyeChanged", "${fisheyeEnabled},${String.format(Locale.US, "%.2f", fisheyeEquivalent)}")
     }
 
@@ -487,6 +499,8 @@ class MainActivity : ComponentActivity() {
         }
         val previous = lensFacing
         val previousFisheye = fisheyeEnabled
+        try { camera?.cameraControl?.enableTorch(false) } catch (_: Throwable) {}
+        flashEnabled = false
         if (fisheyeEnabled) fisheyeEnabled = false
         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
         bindCamera()
