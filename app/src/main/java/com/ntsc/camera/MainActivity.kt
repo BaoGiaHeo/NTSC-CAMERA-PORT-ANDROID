@@ -358,8 +358,11 @@ class MainActivity : ComponentActivity() {
 
     private fun notifyJs(function: String, value: String) {
         if (!::webView.isInitialized) return
-        val safe = value.replace("\\\\", "\\\\\\\\").replace("'", "\\\\'").replace("\\n", " ")
-        runOnUiThread { webView.evaluateJavascript("window.$function && window.$function('$safe');", null) }
+        val quoted = JSONObject.quote(value)
+        runOnUiThread {
+            try { webView.evaluateJavascript("window.$function && window.$function($quoted);", null) }
+            catch (error: Throwable) { Log.e("NTSC-Camera", "JavaScript callback failed: $function", error) }
+        }
     }
 
     private fun updatePreviewBounds(x: Float, y: Float, width: Float, height: Float) {
