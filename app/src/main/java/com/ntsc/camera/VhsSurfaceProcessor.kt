@@ -85,6 +85,12 @@ class VhsSurfaceProcessor(
     private var uRinging = 0
     private var uChromaSmear = 0
     private var uEdgeWave = 0
+    private var uBrightness = 0
+    private var uContrast = 0
+    private var uSaturation = 0
+    private var uScanlines = 0
+    private var uVignette = 0
+    private var uRgbShift = 0
 
     private val posBuffer: FloatBuffer = floatBuffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
     private val uvBuffer: FloatBuffer = floatBuffer(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f))
@@ -178,7 +184,7 @@ class VhsSurfaceProcessor(
             val isHeavy = heavy()
             val isNight = night()
             val controls = tuning().let { values ->
-                FloatArray(8) { index -> (values.getOrNull(index) ?: 0.5f).coerceIn(0f, 1f) }
+                FloatArray(14) { index -> (values.getOrNull(index) ?: if (index == 11 || index == 12 || index == 13) 0f else 0.5f).coerceIn(0f, 1f) }
             }
             for ((output, state) in outputs.entries.toList()) {
                 makeCurrent(state.eglSurface)
@@ -226,6 +232,12 @@ class VhsSurfaceProcessor(
         GLES20.glUniform1f(uRinging, controls[5])
         GLES20.glUniform1f(uChromaSmear, controls[6])
         GLES20.glUniform1f(uEdgeWave, controls[7])
+        GLES20.glUniform1f(uBrightness, controls[8])
+        GLES20.glUniform1f(uContrast, controls[9])
+        GLES20.glUniform1f(uSaturation, controls[10])
+        GLES20.glUniform1f(uScanlines, controls[11])
+        GLES20.glUniform1f(uVignette, controls[12])
+        GLES20.glUniform1f(uRgbShift, controls[13])
 
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         GLES20.glDisableVertexAttribArray(aPos)
@@ -345,6 +357,12 @@ class VhsSurfaceProcessor(
         uRinging = GLES20.glGetUniformLocation(program, "uRinging")
         uChromaSmear = GLES20.glGetUniformLocation(program, "uChromaSmear")
         uEdgeWave = GLES20.glGetUniformLocation(program, "uEdgeWave")
+        uBrightness = GLES20.glGetUniformLocation(program, "uBrightness")
+        uContrast = GLES20.glGetUniformLocation(program, "uContrast")
+        uSaturation = GLES20.glGetUniformLocation(program, "uSaturation")
+        uScanlines = GLES20.glGetUniformLocation(program, "uScanlines")
+        uVignette = GLES20.glGetUniformLocation(program, "uVignette")
+        uRgbShift = GLES20.glGetUniformLocation(program, "uRgbShift")
 
         val tex = IntArray(1)
         GLES20.glGenTextures(1, tex, 0)
@@ -424,6 +442,12 @@ uniform float uHeadSwitch;
 uniform float uRinging;
 uniform float uChromaSmear;
 uniform float uEdgeWave;
+uniform float uBrightness;
+uniform float uContrast;
+uniform float uSaturation;
+uniform float uScanlines;
+uniform float uVignette;
+uniform float uRgbShift;
 
 float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -455,14 +479,37 @@ vec3 fromYiq(vec3 q) {
                 q.x - 1.106 * q.y + 1.703 * q.z);
 }
 
+vec3 nightVision(vec3 c) {
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    float lifted = clamp(sqrt(max(y, 0.0)) * 1.05, 0.0, 1.0);
+    return mix(c, vec3(lifted * 0.24, lifted, lifted * 0.16), 0.88);
+}
+
+vec3 applyLook(vec3 c, vec2 uv) {
+    float shift = uRgbShift * 0.006;
+    if (shift > 0.0005) {
+        c.r = scene(uv + vec2(shift, 0.0)).r;
+        c.b = scene(uv - vec2(shift, 0.0)).b;
+    }
+    c += vec3((uBrightness - 0.5) * 0.55);
+    c = (c - 0.5) * (0.55 + uContrast * 0.90) + 0.5;
+    float y = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(vec3(y), c, uSaturation * 2.0);
+    float scan = 1.0 - uScanlines * 0.20 * (0.5 + 0.5 * cos(6.2831853 * uv.y * 240.0));
+    c *= scan;
+    float d = distance(uv, vec2(0.5));
+    c *= 1.0 - uVignette * smoothstep(0.25, 0.72, d) * 0.65;
+    return clamp(c, 0.0, 1.0);
+}
+
 void main() {
     float s = uStrength;
     vec2 uv = vUv;
 
     if (s <= 0.001) {
         vec3 c0 = scene(uv);
-        if (uNight > 0.5) c0 = mix(c0, vec3(0.753, 0.937, 0.690), 0.23);
-        gl_FragColor = vec4(c0, 1.0);
+        if (uNight > 0.5) c0 = nightVision(c0);
+        gl_FragColor = vec4(applyLook(c0, uv), 1.0);
         return;
     }
 
@@ -537,8 +584,8 @@ void main() {
     c = (c - 0.5) * (1.0 + 0.10 * s) + 0.5 + 0.015 * s;
     float luma = dot(c, vec3(0.299, 0.587, 0.114));
     c = mix(vec3(luma), c, 1.0 + 0.06 * s);
-    if (uNight > 0.5) c = mix(c, vec3(0.753, 0.937, 0.690), 0.23);
-    gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
+    if (uNight > 0.5) c = nightVision(c);
+    gl_FragColor = vec4(applyLook(c, uv), 1.0);
 }
 """
     }
