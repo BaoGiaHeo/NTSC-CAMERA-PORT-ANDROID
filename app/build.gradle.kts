@@ -46,3 +46,5 @@ dependencies {
 }
 
 // Trigger CI after switching checkout to the main branch reference.
+
+// Re-run CI with Android SDK setup v4.
