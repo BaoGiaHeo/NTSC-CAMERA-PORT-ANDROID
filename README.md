@@ -1,12 +1,12 @@
 # NTSC CAMERA PORT ANDROID
 
-**Version:** 1.3.0  
+**Version:** 1.3.1  
 **Author:** baoaka06  
 **Repository:** Public
 
 A landscape-only VHS-style Android camera app prototype using CameraX and the native `ntsc-rs 0.9.7` image-processing core.
 
-## Version 1.3.0
+## Version 1.3.1
 
 - Requests Android Camera permission when opening the app and microphone permission when video recording needs audio.
 - CameraX live preview in the central 4:3 area, with a 16:9 option.
@@ -27,18 +27,18 @@ A landscape-only VHS-style Android camera app prototype using CameraX and the na
 - Author credit in Settings: **baoaka06**.
 - Generated NTSC-themed Android launcher icon.
 
-## Known limitations of 1.3.0
+## Known limitations of 1.3.1
 
-The preview and MP4 path now receive a realtime CameraX overlay pass for scanlines, chroma streaks and tape noise, and OSD is composited into the MP4. This visual overlay is a realtime VHS approximation; the full ntsc-rs signal/noise processor is still applied to captured still photos only, not every video pixel. Fisheye still requires the Android camera HAL to expose an actual rear ultra-wide logical or physical camera ID.
+The preview and MP4 path receive a realtime CameraX overlay pass for scanlines, chroma streaks and tape noise, and OSD is composited into the MP4. This visual overlay is a realtime VHS approximation; the full ntsc-rs signal/noise processor is still applied to captured still photos only, not every video pixel. Camera switching recreates CameraX effects after unbinding to avoid reusing a closed effect. Fisheye still requires the Android camera HAL to expose an actual rear ultra-wide logical or physical camera ID.
 
-The zoom slider is limited by the camera's reported hardware range and capped at 24x. Some devices expose a lower optical/digital maximum or do not provide an ultra-wide lens. The Album currently lists the recent media created by this app, not every item from the device's entire gallery.
+The zoom slider is limited by the camera's reported hardware range and capped at 24x. Rapid slider updates are throttled before reaching CameraX. Some devices expose a lower optical/digital maximum or do not provide an ultra-wide lens. The Album currently lists the recent media created by this app, not every item from the device's entire gallery.
   
 ## Build APK with GitHub Actions
 
 1. Open the [Actions tab](https://github.com/BaoGiaHeo/NTSC-CAMERA-PORT-ANDROID/actions).
 2. Select **Build Android APK**.
 3. Open the latest successful run.
-4. Download the artifact `ntsc-camera-port-android-1.3.0-debug`.
+4. Download the artifact `ntsc-camera-port-android-1.3.1-debug`.
 5. Extract the ZIP and install `app-debug.apk` on Android. This is a debug APK; Android may ask to allow installation from your browser or file manager.
 
 A push to `main` that changes source, app resources, the build workflow, or encoded app assets starts a new build. The workflow builds the Rust NTSC native library for ARM64, ARMv7 and x86_64 before assembling the APK.
