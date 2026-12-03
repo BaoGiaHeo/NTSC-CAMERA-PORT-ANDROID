@@ -12,6 +12,9 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PorterDuff
+import android.util.Base64
+import android.util.Log
+import android.util.Size
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.hardware.camera2.CameraCharacteristics
@@ -65,11 +68,15 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import java.io.File
+import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
@@ -86,7 +93,7 @@ class MainActivity : ComponentActivity() {
     private var imageCapture: ImageCapture? = null
     private var videoCapture: VideoCapture<Recorder>? = null
     private var activeRecording: androidx.camera.video.Recording? = null
-    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private val recentMediaPrefs by lazy { getSharedPreferences("recent_media", Context.MODE_PRIVATE) }
 
     private var lensFacing = CameraSelector.LENS_FACING_BACK
     private var fisheyeCandidate: UltraWideCandidate? = null
@@ -104,6 +111,10 @@ class MainActivity : ComponentActivity() {
     @Volatile private var videoRecordingStartedAt = 0L
     @Volatile private var osdBatteryPercent = -1
     @Volatile private var outputZoomRatio = 1f
+    @Volatile private var ntscRealtimeEnabled = true
+    @Volatile private var ntscRealtimeStrength = 55
+    @Volatile private var ntscRealtimeVhsPreset = true
+    private val overlayFrameNumber = AtomicLong(0L)
     private var overlayThread: HandlerThread? = null
     private var videoOsdEffect: OverlayEffect? = null
     private val realVhsTypeface: Typeface by lazy {
@@ -119,15 +130,6 @@ class MainActivity : ComponentActivity() {
     private val audioPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         beginRecording(withAudio = granted)
     }
-    private val videoPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        fileChooserCallback?.onReceiveValue(uri?.let { arrayOf(it) })
-        fileChooserCallback = null
-        uri?.let {
-            try { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
-            notifyJs("onNativeImported", it.lastPathSegment ?: "video selected")
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -187,14 +189,7 @@ class MainActivity : ComponentActivity() {
                 allowUniversalAccessFromFileURLs = false
             }
             addJavascriptInterface(AndroidCameraBridge(), "AndroidCameraBridge")
-            webChromeClient = object : WebChromeClient() {
-                override fun onShowFileChooser(view: WebView?, callback: ValueCallback<Array<Uri>>?, params: FileChooserParams?): Boolean {
-                    this@MainActivity.fileChooserCallback?.onReceiveValue(null)
-                    this@MainActivity.fileChooserCallback = callback
-                    return try { videoPicker.launch(arrayOf("video/*")); true }
-                    catch (_: Exception) { this@MainActivity.fileChooserCallback = null; false }
-                }
-            }
+            webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     return request?.url?.scheme != "file" && request?.url?.scheme != "about"
