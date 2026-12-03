@@ -406,6 +406,7 @@
       qualityPrefix:'映像品質 · ', ntscEngine:'NTSC / VHS エンジン', effectIntensity:'エフェクト強度', effectPreset:'エフェクトプリセット', vhs:'VHS', clean:'クリーン', reset:'リセット', fisheye:'魚眼 / 超広角', ultraWideId:'超広角カメラ ID',
     }
   };
+  const translations = i18n;
   function tr(key, vars = {}) {
     const pack = translations[state?.language || 'vi'] || translations.vi;
     return String(pack[key] ?? translations.en[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ''));
@@ -606,12 +607,6 @@
   });
   $('scan60').addEventListener('click', () => { state.fpsMode='60i'; $('fpsNumber').textContent='60'; $('scan60').classList.add('active'); $('scan30').classList.remove('active'); toast(tr('scan60')); });
   $('scan30').addEventListener('click', () => { state.fpsMode='30p'; $('fpsNumber').textContent='30'; $('scan30').classList.add('active'); $('scan60').classList.remove('active'); toast(tr('scan30')); });
-  const sliderSettingsButton = $('sliderButton');
-  if (sliderSettingsButton) sliderSettingsButton.addEventListener('click', () => {
-    $('configScrim').classList.add('open');
-    $('effectStrength').focus();
-    toast('NTSC FILTER CONTROLS');
-  });
   $('qualityButton').addEventListener('click', () => {
     state.qualityIndex = (state.qualityIndex + 1) % qualities.length;
     $('qualityButton').textContent = qualities[state.qualityIndex].label;
