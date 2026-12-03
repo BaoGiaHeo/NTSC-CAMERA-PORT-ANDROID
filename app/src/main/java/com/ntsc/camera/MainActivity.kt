@@ -380,8 +380,10 @@ class MainActivity : ComponentActivity() {
                     notifyJs("onNativeZoomInfo", "${maxZoom},${zoom.zoomRatio}")
                 }
             }
-            if (camera?.cameraInfo?.hasFlashUnit() != true) flashEnabled = false
+            val flashAvailable = camera?.cameraInfo?.hasFlashUnit() == true
+            if (!flashAvailable) flashEnabled = false
             notifyJs("onNativeFlashChanged", flashEnabled.toString())
+            notifyJs("onNativeFlashAvailability", flashAvailable.toString())
             updateNightTint()
             sendCameraInfo()
         } catch (error: Exception) {
@@ -426,6 +428,7 @@ class MainActivity : ComponentActivity() {
             "${Quality.SD in supported},${Quality.HD in supported},${Quality.FHD in supported}"
         notifyJs("onNativeQualityInfo", "$qualityFlags,$qualityIndex")
         notifyJs("onNativeFlashChanged", flashEnabled.toString())
+        notifyJs("onNativeFlashAvailability", (camera?.cameraInfo?.hasFlashUnit() == true).toString())
         notifyJs("onNativeFisheyeChanged", "${fisheyeEnabled},${String.format(Locale.US, "%.2f", fisheyeEquivalent)}")
     }
 
