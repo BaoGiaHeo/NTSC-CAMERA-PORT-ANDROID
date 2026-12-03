@@ -605,10 +605,11 @@ class MainActivity : ComponentActivity() {
                         var bitmap = BitmapFactory.decodeFile(temp.absolutePath) ?: throw IllegalStateException("Photo decode failed")
                         if (flags != 0) bitmap = applyNtsc(bitmap, flags, tapeSpeed, strength)
                         if (useOsd) drawOsd(bitmap, osdStyle, useDate)
-                        savePhoto(bitmap)
+                        val savedUri = savePhoto(bitmap)
+                        rememberRecentMedia(savedUri, displayName(savedUri), "image/jpeg", bitmap)
                         bitmap.recycle()
                         temp.delete()
-                        notifyJs("onNativePhotoSaved", "saved")
+                        notifyJs("onNativePhotoSaved", savedUri.toString())
                     } catch (error: Throwable) {
                         temp.delete()
                         notifyJs("onNativeError", "Photo processing failed: ${error.message ?: "unknown error"}")
@@ -694,7 +695,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun savePhoto(bitmap: Bitmap) {
+    private fun savePhoto(bitmap: Bitmap): Uri {
         val name = "NTSC_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
@@ -710,9 +711,12 @@ class MainActivity : ComponentActivity() {
             values.clear()
             values.put(MediaStore.Images.Media.IS_PENDING, 0)
             contentResolver.update(uri, values, null, null)
+            return uri
         } else {
             val directory = getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: cacheDir
-            File(directory, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+            val file = File(directory, name)
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+            return Uri.fromFile(file)
         }
     }
 
@@ -749,7 +753,11 @@ class MainActivity : ComponentActivity() {
                         videoRecording = false
                         activeRecording = null
                         if (event.hasError()) notifyJs("onNativeError", "Video recording failed: ${event.error}")
-                        else notifyJs("onNativeRecordingFinished", "saved")
+                        else {
+                            val savedUri = event.outputResults.outputUri
+                            if (savedUri != Uri.EMPTY) rememberRecentMedia(savedUri, displayName(savedUri), "video/mp4", null)
+                            notifyJs("onNativeRecordingFinished", savedUri.toString())
+                        }
                     }
                 }
             }
