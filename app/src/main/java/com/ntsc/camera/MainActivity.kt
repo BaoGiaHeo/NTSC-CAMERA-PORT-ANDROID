@@ -932,7 +932,10 @@ class MainActivity : ComponentActivity() {
     inner class AndroidCameraBridge {
         @JavascriptInterface fun getBatteryPercent(): Int = batteryPercent().also { osdBatteryPercent = it }
         @JavascriptInterface fun getRecentMediaJson(): String = recentMediaJson()
-        @JavascriptInterface fun openMedia(uri: String, mime: String): Boolean = openRecentMedia(uri, mime)
+        @JavascriptInterface fun openMedia(uri: String, mime: String): Boolean {
+            safeUi("Open media") { openRecentMedia(uri, mime) }
+            return true
+        }
 
         @JavascriptInterface fun setPreviewBounds(x: Float, y: Float, width: Float, height: Float) {
             safeUi("Preview layout") { updatePreviewBounds(x, y, width, height) }
