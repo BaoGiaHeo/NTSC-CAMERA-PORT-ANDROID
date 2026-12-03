@@ -388,7 +388,7 @@
       dialogTitle:'CÀI ĐẶT CAMERA / OSD', close:'Đóng', osdOutput:'HIỂN THỊ OSD', osdStyle:'KIỂU OSD', osd2Zoom:'THANH ZOOM OSD 2', lockedPosition:'VỊ TRÍ CỐ ĐỊNH', dateStamp:'DẤU NGÀY / GIỜ',
       batteryIndicator:'PIN THIẾT BỊ', tapeStatusLabel:'TRẠNG THÁI BĂNG', videoScan:'QUÉT VIDEO', videoQuality:'CHẤT LƯỢNG VIDEO', nightVision:'NHÌN ĐÊM', language:'NGÔN NGỮ', author:'TÁC GIẢ',
       osd1Full:'OSD 1 · ĐẦY ĐỦ TRẠNG THÁI', osd2DateZoom:'OSD 2 · NGÀY / GIỜ + ZOOM CỐ ĐỊNH',
-      scopeNote:'CameraX áp dụng lớp VHS thời gian thực lên preview và video: scanline, nhiễu màu và tracking. OSD được ghi vào MP4 bằng Real VHS Font; ảnh chụp được xử lý bằng ntsc-rs.',
+      scopeNote:'Preview và MP4 có lớp VHS thời gian thực gồm scanline, tracking và nhiễu màu. OSD Real VHS được ghi vào MP4; ảnh chụp dùng bộ xử lý ntsc-rs. Lớp VHS video hiện là hiệu ứng overlay, chưa phải mô phỏng tín hiệu ntsc-rs đầy đủ từng pixel.',
       licenseNote:'CHỈ DÙNG CÁ NHÂN, PHI THƯƠNG MẠI. Không bán, khai thác thương mại, phát hành lại như sản phẩm của riêng bạn hoặc xóa ghi công tác giả baoaka06.',
       readingBattery:'ĐANG ĐỌC PIN…', unavailable:'KHÔNG KHẢ DỤNG', standby:'CHỜ', recording:'ĐANG QUAY', nightOn:'BẬT · XANH NHẠT', nightOff:'TẮT',
       photoMode:'CHẾ ĐỘ CHỤP ẢNH', videoMode:'CHẾ ĐỘ QUAY VIDEO', photo:'ẢNH', video:'VIDEO', startVideo:'BẮT ĐẦU QUAY VIDEO', stopVideo:'DỪNG QUAY VIDEO', cameraPreviewMissing:'PREVIEW CAMERA CHƯA KẾT NỐI',
@@ -403,7 +403,7 @@
       dialogTitle:'CAMERA CONFIG / OSD', close:'Close', osdOutput:'OSD OUTPUT', osdStyle:'OSD STYLE', osd2Zoom:'OSD 2 ZOOM BAR', lockedPosition:'LOCKED POSITION', dateStamp:'DATE / TIME STAMP',
       batteryIndicator:'DEVICE BATTERY', tapeStatusLabel:'VIDEO TAPE STATUS', videoScan:'VIDEO SCAN', videoQuality:'VIDEO QUALITY', nightVision:'NIGHT VISION', language:'LANGUAGE', author:'AUTHOR',
       osd1Full:'OSD 1 · FULL STATUS', osd2DateZoom:'OSD 2 · DATE / TIME + LOCKED ZOOM',
-      scopeNote:'CameraX applies a live VHS layer to preview and video, including scanlines, chroma noise and tracking. Real VHS OSD is burned into MP4 frames; captured photos use the ntsc-rs engine.',
+      scopeNote:'Preview and MP4 include live VHS overlays: scanlines, tracking and chroma noise. Real VHS OSD is burned into MP4 frames; photos use ntsc-rs. The live video layer is an overlay effect, not yet full per-pixel ntsc-rs signal emulation.',
       licenseNote:'PERSONAL, NON-COMMERCIAL USE ONLY. Do not sell, commercially exploit, re-release as your own product, or remove the author credit for baoaka06.',
       readingBattery:'READING BATTERY…', unavailable:'UNAVAILABLE', standby:'STANDBY', recording:'RECORDING', nightOn:'ON · PALE GREEN', nightOff:'OFF',
       photoMode:'PHOTO MODE', videoMode:'VIDEO MODE', photo:'PHOTO', video:'VIDEO', startVideo:'START VIDEO RECORDING', stopVideo:'STOP VIDEO RECORDING', cameraPreviewMissing:'CAMERA PREVIEW NOT CONNECTED',
@@ -418,7 +418,7 @@
       dialogTitle:'カメラ設定 / OSD', close:'閉じる', osdOutput:'OSD出力', osdStyle:'OSDスタイル', osd2Zoom:'OSD 2 ズームバー', lockedPosition:'位置固定', dateStamp:'日付 / 時刻表示',
       batteryIndicator:'端末バッテリー', tapeStatusLabel:'録画テープ状態', videoScan:'映像スキャン', videoQuality:'映像品質', nightVision:'ナイトビジョン', language:'言語', author:'作者',
       osd1Full:'OSD 1 · 全ステータス', osd2DateZoom:'OSD 2 · 日付 / 時刻 + 固定ズーム',
-      scopeNote:'CameraXはプレビューと動画に走査線、色ノイズ、トラッキングをリアルタイムで重ねます。Real VHS OSDはMP4に合成され、写真にはntsc-rsを適用します。',
+      scopeNote:'プレビューとMP4に走査線、トラッキング、色ノイズのVHSオーバーレイを適用します。Real VHS OSDはMP4に合成され、写真にはntsc-rsを適用します。動画はまだntsc-rsの全ピクセル信号処理ではありません。',
       licenseNote:'個人利用・非営利利用のみ。販売、商用利用、自分の作品としての再公開、作者 baoaka06 の表示削除は禁止されています。',
       readingBattery:'バッテリーを確認中…', unavailable:'利用不可', standby:'待機中', recording:'録画中', nightOn:'オン · 淡い緑色', nightOff:'オフ',
       photoMode:'写真モード', videoMode:'動画モード', photo:'写真', video:'動画', startVideo:'動画撮影を開始', stopVideo:'動画撮影を停止', cameraPreviewMissing:'カメラプレビュー未接続',
@@ -675,16 +675,44 @@
     if (state.mode === 'video') state.recording ? stopRecording() : startRecording();
     else {
       const flags = state.ntscEnabled ? 63 : 0;
-      try { window.AndroidCameraBridge && window.AndroidCameraBridge.takePhoto(flags, 1, state.effectStrength, state.osdEnabled, state.osd, state.dateEnabled); }
-      catch (_) { toast('CAMERA NOT READY'); }
+      try {
+        if (window.AndroidCameraBridge) window.AndroidCameraBridge.takePhoto(flags, 1, state.effectStrength, state.osdEnabled, state.osd, state.dateEnabled);
+        else toast('CAMERA NOT READY');
+      } catch (_) { toast('PHOTO CAPTURE FAILED'); }
     }
   });
   $('flashButton').addEventListener('click', () => setNightVision(!state.nightVision));
-  $('switchButton').addEventListener('click', () => { try { window.AndroidCameraBridge && window.AndroidCameraBridge.switchCamera(); } catch (_) {} });
+  $('switchButton').addEventListener('click', () => {
+    try {
+      if (window.AndroidCameraBridge) window.AndroidCameraBridge.switchCamera();
+      else toast('CAMERA BRIDGE NOT AVAILABLE');
+    } catch (_) { toast('CAMERA SWITCH FAILED'); }
+  });
   $('filterButton').addEventListener('click', () => { $('configScrim').classList.add('open'); toast(tr('filterControls')); });
+  let zoomDispatchTimer = null;
+  let lastZoomDispatch = 0;
+  function dispatchZoom(value) {
+    const now = Date.now();
+    const send = () => {
+      lastZoomDispatch = Date.now();
+      try {
+        if (window.AndroidCameraBridge) window.AndroidCameraBridge.setZoom(value);
+      } catch (_) { toast('ZOOM CONTROL UNAVAILABLE'); }
+    };
+    if (now - lastZoomDispatch >= 55) send();
+    else {
+      clearTimeout(zoomDispatchTimer);
+      zoomDispatchTimer = setTimeout(send, 55 - (now - lastZoomDispatch));
+    }
+  }
   $('zoomRange').addEventListener('input', event => {
-    state.zoom = Number(event.target.value); renderStatus();
-    try { window.AndroidCameraBridge && window.AndroidCameraBridge.setZoom(state.zoom); } catch (_) {}
+    state.zoom = Number(event.target.value);
+    renderStatus();
+    dispatchZoom(state.zoom);
+  });
+  $('zoomRange').addEventListener('change', event => {
+    state.zoom = Number(event.target.value);
+    dispatchZoom(state.zoom);
   });
   $('fpsButton').addEventListener('click', () => {
     state.fpsMode = state.fpsMode === '60i' ? '30p' : '60i';
