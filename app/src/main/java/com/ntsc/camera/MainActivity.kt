@@ -684,38 +684,64 @@ class MainActivity : ComponentActivity() {
 
     private fun drawOsd(bitmap: Bitmap, style: Int, includeDate: Boolean) {
         val canvas = Canvas(bitmap)
-        val typeface = try { Typeface.createFromAsset(assets, "fonts/RealVhsFontRegular.ttf") } catch (_: Exception) { Typeface.MONOSPACE }
-        val scale = bitmap.width / 640f
+        val typeface = realVhsTypeface
+        val scale = min(bitmap.width / 640f, bitmap.height / 480f).coerceAtLeast(0.1f)
+        val textSize = max(8f, 31f * scale)
+        val margin = min(bitmap.width * 0.09f, bitmap.height * 0.15f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = 19f * scale
+            this.textSize = textSize
             this.typeface = typeface
-            setShadowLayer(1.5f * scale, 1f * scale, 1f * scale, Color.BLACK)
+            setShadowLayer(max(1f, 1.5f * scale), scale, scale, Color.BLACK)
+            style = Paint.Style.FILL
         }
-        val margin = 28f * scale
         val date = SimpleDateFormat("MMM d '’'yy", Locale.US).format(Date()).uppercase(Locale.US)
         val time = SimpleDateFormat("a h:mm", Locale.US).format(Date()).uppercase(Locale.US)
         if (style == 1) {
-            paint.textAlign = Paint.Align.LEFT
-            canvas.drawText("▣ ▰", margin, margin + paint.textSize, paint)
+            val topY = margin + textSize
+            val cameraLeft = margin
+            val cameraTop = topY - textSize * 0.78f
+            val cameraWidth = textSize * 1.02f
+            val cameraHeight = textSize * 0.68f
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = max(1f, scale)
+            canvas.drawRoundRect(cameraLeft, cameraTop, cameraLeft + cameraWidth, cameraTop + cameraHeight, 1f * scale, 1f * scale, paint)
+            canvas.drawCircle(cameraLeft + cameraWidth * 0.52f, cameraTop + cameraHeight * 0.5f, cameraHeight * 0.24f, paint)
+
+            val batteryLeft = cameraLeft + cameraWidth + textSize * 0.35f
+            val batteryWidth = textSize * 1.5f
+            val batteryHeight = textSize * 0.66f
+            canvas.drawRect(batteryLeft, topY - batteryHeight, batteryLeft + batteryWidth, topY, paint)
+            canvas.drawRect(batteryLeft + batteryWidth, topY - batteryHeight * 0.68f, batteryLeft + batteryWidth + textSize * 0.16f, topY - batteryHeight * 0.32f, paint)
+            paint.style = Paint.Style.FILL
+            val batteryLevel = osdBatteryPercent
+            val batteryFill = if (batteryLevel in 0..100) batteryWidth * batteryLevel / 100f else batteryWidth * 0.5f
+            canvas.drawRect(batteryLeft + scale, topY - batteryHeight + scale, batteryLeft + batteryFill, topY - scale, paint)
+
             paint.color = Color.rgb(207, 239, 196)
-            canvas.drawText("TBC", margin, margin + paint.textSize * 2.05f, paint)
+            paint.textAlign = Paint.Align.LEFT
+            canvas.drawText("TBC", margin, topY + textSize * 1.08f, paint)
+
             paint.color = Color.WHITE
             paint.textAlign = Paint.Align.RIGHT
-            canvas.drawText("LP", bitmap.width - margin, margin + paint.textSize, paint)
-            canvas.drawText("0:00:00", bitmap.width - margin, margin + paint.textSize * 2.05f, paint)
+            canvas.drawText("LP", bitmap.width - margin, topY, paint)
+            canvas.drawText("0:00:00", bitmap.width - margin, topY + textSize * 1.08f, paint)
         } else {
             paint.textAlign = Paint.Align.LEFT
-            val y = bitmap.height * 0.31f
+            val y = bitmap.height * 0.32f
+            val left = margin + textSize
+            val right = bitmap.width * 0.82f
             canvas.drawText("W", margin, y, paint)
-            paint.strokeWidth = 3f * scale
-            canvas.drawLine(margin + paint.textSize, y - paint.textSize * .35f, margin + paint.textSize * 6.3f, y - paint.textSize * .35f, paint)
-            canvas.drawText("T", margin + paint.textSize * 6.7f, y, paint)
+            paint.strokeWidth = max(2f, 3f * scale)
+            canvas.drawLine(left, y - textSize * 0.36f, right, y - textSize * 0.36f, paint)
+            canvas.drawCircle(left + (right - left) * 0.58f, y - textSize * 0.36f, max(3f, textSize * 0.19f), paint)
+            paint.strokeWidth = 1f
+            canvas.drawText("T", min(bitmap.width - margin, right + textSize * 0.45f), y, paint)
         }
         if (includeDate) {
-            paint.textAlign = Paint.Align.RIGHT
             paint.color = Color.WHITE
-            canvas.drawText(date, bitmap.width - margin, bitmap.height - margin - paint.textSize * 1.2f, paint)
+            paint.textAlign = Paint.Align.RIGHT
+            canvas.drawText(date, bitmap.width - margin, bitmap.height - margin - textSize * 1.15f, paint)
             canvas.drawText(time, bitmap.width - margin, bitmap.height - margin, paint)
         }
     }
