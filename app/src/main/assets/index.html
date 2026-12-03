@@ -222,6 +222,10 @@
     .right-control { gap:.4vmin; }
     .shutter { width:min(14vmin,78%); }
   }
+
+  /* Let the native CameraX surface show through the central preview cutout. */
+  html, body, .app-shell, .preview-zone, .preview-shell { background:transparent !important; }
+  #preview { background:transparent !important; }
 </style>
 </head>
 <body>
