@@ -121,7 +121,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/ntsc-source/app/src/main/rust/bridge"
-          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -p 26 \
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -P 26 \
             -o "$RUNNER_TEMP/ntsc-source/app/src/main/jniLibs" build --release
           find "$RUNNER_TEMP/ntsc-source/app/src/main/jniLibs" -name 'libntsc_android.so' -print -exec test -s {} \;
 
