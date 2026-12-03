@@ -244,7 +244,7 @@ class MainActivity : ComponentActivity() {
                 cameraProvider = future.get()
                 bindCamera()
             } catch (error: Exception) {
-                notifyJs("onNativeError", "Camera initialization failed: \${error.message ?: "unknown error"}")
+                notifyJs("onNativeError", "Camera initialization failed: ${error.message ?: "unknown error"}")
             }
         }, ContextCompat.getMainExecutor(this))
     }
@@ -296,7 +296,7 @@ class MainActivity : ComponentActivity() {
             camera?.cameraInfo?.zoomState?.observe(this) { zoom ->
                 if (zoom != null) {
                     maxZoom = min(24f, max(1f, zoom.maxZoomRatio))
-                    notifyJs("onNativeZoomInfo", "\${maxZoom},\${zoom.zoomRatio}")
+                    notifyJs("onNativeZoomInfo", "${maxZoom},${zoom.zoomRatio}")
                 }
             }
             updateNightTint()
@@ -308,7 +308,7 @@ class MainActivity : ComponentActivity() {
                 bindCamera()
             } else {
                 previewView.visibility = View.GONE
-                notifyJs("onNativeError", "Camera bind failed: \${error.message ?: "unsupported combination"}")
+                notifyJs("onNativeError", "Camera bind failed: ${error.message ?: "unsupported combination"}")
             }
         }
     }
@@ -323,8 +323,8 @@ class MainActivity : ComponentActivity() {
         val rear = infos.count { it.lensFacing == CameraSelector.LENS_FACING_BACK }
         val front = infos.count { it.lensFacing == CameraSelector.LENS_FACING_FRONT }
         val available = fisheyeCandidate != null
-        notifyJs("onNativeCameraInfo", "\${rear},\${front},\${available},\${String.format(Locale.US, "%.2f", fisheyeEquivalent)}")
-        notifyJs("onNativeFisheyeChanged", "\${fisheyeEnabled},\${String.format(Locale.US, "%.2f", fisheyeEquivalent)}")
+        notifyJs("onNativeCameraInfo", "${rear},${front},${available},${String.format(Locale.US, "%.2f", fisheyeEquivalent)}")
+        notifyJs("onNativeFisheyeChanged", "${fisheyeEnabled},${String.format(Locale.US, "%.2f", fisheyeEquivalent)}")
     }
 
     private fun notifyJs(function: String, value: String) {
@@ -395,13 +395,13 @@ class MainActivity : ComponentActivity() {
                         notifyJs("onNativePhotoSaved", "saved")
                     } catch (error: Throwable) {
                         temp.delete()
-                        notifyJs("onNativeError", "Photo processing failed: \${error.message ?: "unknown error"}")
+                        notifyJs("onNativeError", "Photo processing failed: ${error.message ?: "unknown error"}")
                     }
                 }
             }
             override fun onError(exception: ImageCaptureException) {
                 temp.delete()
-                notifyJs("onNativeError", "Photo capture failed: \${exception.message ?: "unknown error"}")
+                notifyJs("onNativeError", "Photo capture failed: ${exception.message ?: "unknown error"}")
             }
         })
     }
@@ -479,7 +479,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun savePhoto(bitmap: Bitmap) {
-        val name = "NTSC_\${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg"
+        val name = "NTSC_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val values = ContentValues().apply {
                 put(MediaStore.Images.Media.DISPLAY_NAME, name)
@@ -511,7 +511,7 @@ class MainActivity : ComponentActivity() {
     private fun beginRecording(withAudio: Boolean) {
         val capture = videoCapture ?: run { notifyJs("onNativeError", "Video recorder is not ready"); return }
         try {
-            val name = "NTSC_\${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4"
+            val name = "NTSC_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4"
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, name)
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
@@ -527,13 +527,13 @@ class MainActivity : ComponentActivity() {
                     is VideoRecordEvent.Start -> notifyJs("onNativeRecordingStarted", if (withAudio) "audio" else "silent")
                     is VideoRecordEvent.Finalize -> {
                         activeRecording = null
-                        if (event.hasError()) notifyJs("onNativeError", "Video recording failed: \${event.error}")
+                        if (event.hasError()) notifyJs("onNativeError", "Video recording failed: ${event.error}")
                         else notifyJs("onNativeRecordingFinished", "saved")
                     }
                 }
             }
         } catch (error: Exception) {
-            notifyJs("onNativeError", "Could not start video: \${error.message ?: "unknown error"}")
+            notifyJs("onNativeError", "Could not start video: ${error.message ?: "unknown error"}")
         }
     }
 
