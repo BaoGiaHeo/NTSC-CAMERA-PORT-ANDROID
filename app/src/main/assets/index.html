@@ -74,16 +74,14 @@
     color:#e8e8e4; font-weight:900; font-size:clamp(13px,2.4vmin,25px); letter-spacing:.08em;
   }
   .zoom-capsule .zoom-divider { width:52%; height:1px; background:#69696d; box-shadow:0 1px #000; }
-  .zoom-track-wrap { position:relative; width:100%; height:100%; display:flex; justify-content:center; align-items:center; }
-  input[type="range"].zoom-range {
-    -webkit-appearance:none; appearance:none; writing-mode:vertical-lr; direction:rtl;
-    width:100%; height:9vmin; min-height:36px; background:transparent; margin:0;
+  .zoom-press {
+    width:78%; min-height:36px; flex:1; display:grid; place-items:center; border-radius:999px;
+    color:#f1f1ed; font-size:clamp(17px,2.6vmin,27px); font-weight:900; letter-spacing:.12em;
+    background:linear-gradient(180deg,#36363a,#151517); border:1px solid #66666b;
+    box-shadow:inset 0 1px 0 #ffffff24,0 2px 5px #000a; touch-action:none; user-select:none;
   }
-  input[type="range"].zoom-range::-webkit-slider-runnable-track { width:3px; background:linear-gradient(180deg,#777,#3a3a3d); border-radius:5px; }
-  input[type="range"].zoom-range::-webkit-slider-thumb {
-    -webkit-appearance:none; width:13px; height:13px; border-radius:50%; background:#f3f3ef; border:2px solid #333;
-    box-shadow:0 1px 4px #000;
-  }
+  .zoom-press:active { background:linear-gradient(180deg,#77777d,#29292d); transform:scale(.94); }
+  .zoom-press:disabled { opacity:.35; }
   .preview-zone { grid-column:2; min-width:0; min-height:0; display:flex; align-items:center; justify-content:center; padding:3vmin 0; background:#080808; }
   .preview-shell {
     width:100%; height:94%; display:flex; align-items:center; justify-content:center;
@@ -282,10 +280,9 @@
       </button>
     </div>
     <div class="zoom-capsule" aria-label="Zoom W đến T">
-      <span>T</span>
-      <div class="zoom-track-wrap"><input id="zoomRange" class="zoom-range" type="range" min="1" max="24" step=".1" value="1" aria-label="Zoom" data-i18n-aria="zoom"></div>
+      <button class="zoom-press" id="zoomTele" type="button" aria-label="Giữ để zoom gần">T</button>
       <div class="zoom-divider"></div>
-      <span>W</span>
+      <button class="zoom-press" id="zoomWide" type="button" aria-label="Giữ để zoom xa">W</button>
     </div>
   </aside>
 
@@ -372,6 +369,13 @@
     <div class="effect-control"><label for="tuningRinging" data-i18n="ringing">RINGING / HALO</label><output id="tuningRingingValue">45</output><input id="tuningRinging" type="range" min="0" max="100" value="45"></div>
     <div class="effect-control"><label for="tuningChromaSmear" data-i18n="chromaSmear">CHROMA SMEAR</label><output id="tuningChromaSmearValue">50</output><input id="tuningChromaSmear" type="range" min="0" max="100" value="50"></div>
     <div class="effect-control"><label for="tuningEdgeWave" data-i18n="edgeWave">EDGE WAVE</label><output id="tuningEdgeWaveValue">45</output><input id="tuningEdgeWave" type="range" min="0" max="100" value="45"></div>
+    <div class="setting-row"><span class="setting-name">CRT / COLOR LOOK</span><span class="setting-value">LIVE + PHOTO</span></div>
+    <div class="effect-control"><label for="lookBrightness">BRIGHTNESS / ĐỘ SÁNG</label><output id="lookBrightnessValue">50</output><input id="lookBrightness" type="range" min="0" max="100" value="50"></div>
+    <div class="effect-control"><label for="lookContrast">CONTRAST / TƯƠNG PHẢN</label><output id="lookContrastValue">50</output><input id="lookContrast" type="range" min="0" max="100" value="50"></div>
+    <div class="effect-control"><label for="lookSaturation">SATURATION / ĐỘ BÃO HÒA</label><output id="lookSaturationValue">50</output><input id="lookSaturation" type="range" min="0" max="100" value="50"></div>
+    <div class="effect-control"><label for="lookScanlines">SCANLINES / VẠCH QUÉT</label><output id="lookScanlinesValue">55</output><input id="lookScanlines" type="range" min="0" max="100" value="55"></div>
+    <div class="effect-control"><label for="lookVignette">VIGNETTE / TỐI GÓC</label><output id="lookVignetteValue">12</output><input id="lookVignette" type="range" min="0" max="100" value="12"></div>
+    <div class="effect-control"><label for="lookRgbShift">RGB SPLIT / LỆCH MÀU</label><output id="lookRgbShiftValue">20</output><input id="lookRgbShift" type="range" min="0" max="100" value="20"></div>
     <div class="setting-row"><button class="option" id="resetEffects" data-i18n="reset">RESET EFFECTS</button></div>
     <div class="setting-row"><span class="setting-name" data-i18n="fisheye">FISHEYE / ULTRA-WIDE</span><input class="switch" id="fisheyeEnabled" type="checkbox"></div>
     <div class="setting-row"><span class="setting-name" data-i18n="ultraWideId">ULTRA-WIDE CAMERA ID</span><span class="setting-value" id="fisheyeStatus">SCANNING…</span></div>
@@ -505,7 +509,8 @@
     camera: 'back', battery: null, language: 'vi',
     fisheye: false, fisheyeAvailable: false, maxZoom: 24, aspect: '4:3',
     ntscEnabled: true, ntscPreset: 1, effectStrength: 55,
-    tuning: { tracking: 42, compositeNoise: 30, chromaNoise: 35, snow: 15, headSwitching: 45, ringing: 45, chromaSmear: 50, edgeWave: 45 }
+    tuning: { tracking: 42, compositeNoise: 30, chromaNoise: 35, snow: 15, headSwitching: 45, ringing: 45, chromaSmear: 50, edgeWave: 45 },
+    look: { brightness: 50, contrast: 50, saturation: 50, scanlines: 55, vignette: 12, rgbShift: 20 }
   };
   try { state.language = localStorage.getItem('ntsc-camera-language') || 'vi'; } catch (_) {}
   if (!translations[state.language]) state.language = 'vi';
@@ -559,9 +564,8 @@
     $('qualityButton').disabled = state.qualityAvailable.filter(Boolean).length <= 1;
     const zoomLabel = state.fisheye ? (window.__fisheyeEquivalent || 0.5).toFixed(1) + 'X FISH' : state.zoom.toFixed(1) + 'X';
     $('stateReadout').textContent = 'OSD ' + state.osd + ' · ' + tapeLabel() + ' · ' + zoomLabel;
-    $('zoomRange').disabled = state.fisheye;
-    $('zoomRange').max = String(state.maxZoom);
-    $('zoomRange').value = String(state.zoom);
+    $('zoomWide').disabled = state.fisheye || state.zoom <= 1.001;
+    $('zoomTele').disabled = state.fisheye || state.zoom >= state.maxZoom - 0.001;
     $('osdSample1').style.opacity = state.osd === 1 ? '1' : '.55';
     $('osdSample2').style.opacity = state.osd === 2 ? '1' : '.55';
     $('presetTracking').classList.toggle('active', state.ntscPreset === 0);
@@ -570,6 +574,7 @@
   }
     function setMode(mode) {
     state.mode = mode;
+    try { window.AndroidCameraBridge && window.AndroidCameraBridge.setCaptureMode(mode === 'photo'); } catch (_) {}
     $('photoMode').classList.toggle('selected', mode === 'photo');
     $('videoMode').classList.toggle('selected', mode === 'video');
     $('shutterButton').classList.toggle('video', mode === 'video');
@@ -616,10 +621,12 @@
     try {
       if (window.AndroidCameraBridge && typeof window.AndroidCameraBridge.setNtscSettings === 'function') {
         const t = state.tuning;
+        const l = state.look;
         window.AndroidCameraBridge.setNtscSettings(
           state.ntscEnabled, state.effectStrength, state.ntscPreset,
           t.tracking, t.compositeNoise, t.chromaNoise, t.snow,
-          t.headSwitching, t.ringing, t.chromaSmear, t.edgeWave
+          t.headSwitching, t.ringing, t.chromaSmear, t.edgeWave,
+          l.brightness, l.contrast, l.saturation, l.scanlines, l.vignette, l.rgbShift
         );
       }
     } catch (_) {}
@@ -635,10 +642,18 @@
     ['headSwitching','tuningHeadSwitching'], ['ringing','tuningRinging'],
     ['chromaSmear','tuningChromaSmear'], ['edgeWave','tuningEdgeWave']
   ];
+  const lookControls = [
+    ['brightness','lookBrightness'], ['contrast','lookContrast'], ['saturation','lookSaturation'],
+    ['scanlines','lookScanlines'], ['vignette','lookVignette'], ['rgbShift','lookRgbShift']
+  ];
   function syncTuningControls() {
     tuningControls.forEach(([key,id]) => {
       $(id).value = String(state.tuning[key]);
       $(id + 'Value').textContent = String(state.tuning[key]);
+    });
+    lookControls.forEach(([key,id]) => {
+      $(id).value = String(state.look[key]);
+      $(id + 'Value').textContent = String(state.look[key]);
     });
     $('effectStrength').value = String(state.effectStrength);
     $('effectStrengthValue').textContent = String(state.effectStrength);
@@ -821,15 +836,32 @@
       zoomDispatchTimer = setTimeout(send, 55 - (now - lastZoomDispatch));
     }
   }
-  $('zoomRange').addEventListener('input', event => {
-    state.zoom = Number(event.target.value);
+  let zoomHoldTimer = null;
+  function stepZoom(direction) {
+    const step = Math.max(0.035, state.zoom * 0.045);
+    state.zoom = Math.max(1, Math.min(state.maxZoom, state.zoom + direction * step));
     renderStatus();
     dispatchZoom(state.zoom);
+  }
+  function stopZoomHold() {
+    if (zoomHoldTimer !== null) clearInterval(zoomHoldTimer);
+    zoomHoldTimer = null;
+  }
+  function startZoomHold(direction, event) {
+    if (event) event.preventDefault();
+    stopZoomHold();
+    stepZoom(direction);
+    zoomHoldTimer = setInterval(() => stepZoom(direction), 55);
+  }
+  [['zoomTele',1],['zoomWide',-1]].forEach(([id,direction]) => {
+    const button = $(id);
+    button.addEventListener('pointerdown', event => startZoomHold(direction, event));
+    button.addEventListener('pointerup', stopZoomHold);
+    button.addEventListener('pointercancel', stopZoomHold);
+    button.addEventListener('pointerleave', stopZoomHold);
+    button.addEventListener('contextmenu', event => event.preventDefault());
   });
-  $('zoomRange').addEventListener('change', event => {
-    state.zoom = Number(event.target.value);
-    dispatchZoom(state.zoom);
-  });
+  window.addEventListener('blur', stopZoomHold);
   // Android WebView pinch gestures use the same CameraX zoom path as the W/T slider.
   let pinchStartDistance = 0;
   let pinchStartZoom = 1;
@@ -849,7 +881,6 @@
       const dy = event.touches[0].clientY - event.touches[1].clientY;
       const currentDistance = Math.hypot(dx, dy);
       state.zoom = Math.max(1, Math.min(state.maxZoom, pinchStartZoom * currentDistance / pinchStartDistance));
-      $('zoomRange').value = String(state.zoom);
       renderStatus();
       dispatchZoom(state.zoom);
     }
@@ -877,6 +908,13 @@
     $('effectStrengthValue').textContent = String(state.effectStrength);
     syncRealtimeNtscSettings();
   });
+  lookControls.forEach(([key,id]) => {
+    $(id).addEventListener('input', event => {
+      state.look[key] = Number(event.target.value);
+      $(id + 'Value').textContent = String(state.look[key]);
+      syncRealtimeNtscSettings();
+    });
+  });
   $('ntscEnabled').addEventListener('change', event => {
     state.ntscEnabled = event.target.checked;
     syncRealtimeNtscSettings();
@@ -890,6 +928,9 @@
   });
   $('resetEffects').addEventListener('click', () => {
     setPreset(1);
+    state.look = { brightness:50, contrast:50, saturation:50, scanlines:55, vignette:12, rgbShift:20 };
+    syncTuningControls();
+    syncRealtimeNtscSettings();
     toast('EFFECTS RESET · ORIGINAL NTSC');
   });
   $('fisheyeEnabled').addEventListener('change', event => {
@@ -918,6 +959,12 @@
   window.onNativeFlashChanged = (enabled) => {
     state.flash = String(enabled) === 'true';
     renderStatus();
+  };
+  window.onNativeFlashAvailability = (available) => {
+    const supported = String(available) === 'true';
+    $('flashButton').disabled = !supported;
+    $('flashButton').title = supported ? 'Flash / Torch' : 'Đèn flash không có trên camera này';
+    $('flashButton').style.opacity = supported ? '1' : '.35';
   };
   window.onNativeZoomInfo = (payload) => {
     const parts = String(payload).split(',').map(Number);
