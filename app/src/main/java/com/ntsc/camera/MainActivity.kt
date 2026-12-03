@@ -659,7 +659,7 @@ class MainActivity : ComponentActivity() {
         ntscRealtimeEnabled = enabled
         ntscRealtimeStrength = strength.coerceIn(0, 100)
         ntscRealtimePreset = preset.coerceIn(0, 2)
-        ntscRealtimeTuning = floatArrayOf(
+        ntscRealtimeTuning = intArrayOf(
             tracking, compositeNoise, chromaNoise, snow, headSwitching, ringing, chromaSmear, edgeWave
         ).map { it.coerceIn(0, 100) / 100f }.toFloatArray()
     }
