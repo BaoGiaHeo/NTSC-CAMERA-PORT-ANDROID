@@ -699,7 +699,7 @@ class MainActivity : ComponentActivity() {
             this.textSize = textSize
             this.typeface = typeface
             setShadowLayer(max(1f, 1.5f * scale), scale, scale, Color.BLACK)
-            style = Paint.Style.FILL
+            this.style = Paint.Style.FILL
         }
         val date = SimpleDateFormat("MMM d '’'yy", Locale.US).format(Date()).uppercase(Locale.US)
         val time = SimpleDateFormat("a h:mm", Locale.US).format(Date()).uppercase(Locale.US)
