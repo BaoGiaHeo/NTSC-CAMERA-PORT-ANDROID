@@ -19,3 +19,14 @@
 
 - Added CameraX OverlayEffect targeted to VIDEO_CAPTURE to burn OSD 1 / OSD 2, battery, SP timer, date/time and Real VHS font into MP4 frames.
 - Synced OSD/date toggles from Settings to the recording overlay. NTSC signal/noise processing of video frames remains a future item; still photos are NTSC-processed.
+
+
+# Changelog — 1.3.1
+
+- Recreate CameraX OverlayEffect and its handler thread after every camera unbind/rebind to prevent reusing a closed effect during camera switching.
+- Restore the previous camera/lens when a rebind fails instead of reporting a false successful switch.
+- Place the pale-green Night Vision tint above the transparent WebView, constrained to the preview bounds.
+- Increase Real VHS OSD typography on preview/video and still photos; widen the fixed OSD 2 zoom indicator.
+- Throttle rapid zoom slider events and surface camera-switch/photo-capture failures in the UI.
+- Validate JNI NTSC output size before converting it back into a Bitmap.
+- Clarify that realtime video uses a CameraX overlay approximation; full ntsc-rs per-pixel video processing is not yet implemented.
