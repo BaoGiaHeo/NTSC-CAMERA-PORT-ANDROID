@@ -45,7 +45,8 @@ pub extern "system" fn Java_com_ntsc_camera_NativeNtsc_processRgba(
     let mut output = original.clone();
     let work = catch_unwind(std::panic::AssertUnwindSafe(|| {
         let mut effect = NtscEffect::default();
-        let tuning_values = env.convert_float_array(&tuning).unwrap_or_default();
+        let mut tuning_values = vec![0.5f32; 8];
+        let _ = env.get_float_array_region(&tuning, 0, &mut tuning_values);
         let value = |index: usize, fallback: f32| -> f32 {
             tuning_values.get(index).copied().unwrap_or(fallback).clamp(0.0, 1.0)
         };
