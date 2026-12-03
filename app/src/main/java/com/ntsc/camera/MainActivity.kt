@@ -874,25 +874,35 @@ class MainActivity : ComponentActivity() {
 
     inner class AndroidCameraBridge {
         @JavascriptInterface fun getBatteryPercent(): Int = batteryPercent().also { osdBatteryPercent = it }
+        @JavascriptInterface fun getRecentMediaJson(): String = recentMediaJson()
+        @JavascriptInterface fun openMedia(uri: String, mime: String): Boolean = openRecentMedia(uri, mime)
+
         @JavascriptInterface fun setPreviewBounds(x: Float, y: Float, width: Float, height: Float) {
-            runOnUiThread { updatePreviewBounds(x, y, width, height) }
+            safeUi("Preview layout") { updatePreviewBounds(x, y, width, height) }
         }
-        @JavascriptInterface fun setZoom(value: Float) { runOnUiThread { setZoom(value) } }
-        @JavascriptInterface fun switchCamera() { runOnUiThread { switchCamera() } }
-        @JavascriptInterface fun setNightVision(enabled: Boolean) { runOnUiThread { setNightVision(enabled) } }
+        @JavascriptInterface fun setZoom(value: Float) { safeUi("Zoom") { setZoom(value) } }
+        @JavascriptInterface fun switchCamera() { safeUi("Camera switch") { switchCamera() } }
+        @JavascriptInterface fun setNightVision(enabled: Boolean) { safeUi("Night vision") { setNightVision(enabled) } }
         @JavascriptInterface fun setFisheye(enabled: Boolean): Boolean {
             if (enabled && (fisheyeCandidate == null || lensFacing != CameraSelector.LENS_FACING_BACK)) return false
-            runOnUiThread { setFisheye(enabled) }
+            safeUi("Fisheye") { setFisheye(enabled) }
             return true
         }
-        @JavascriptInterface fun setAspectRatio(ratio: String) { runOnUiThread { setAspect(ratio) } }
-        @JavascriptInterface fun setVideoQuality(index: Int) { runOnUiThread { setQuality(index) } }
-        @JavascriptInterface fun setOsdSettings(enabled: Boolean, style: Int, includeDate: Boolean) { updateOutputOsd(enabled, style, includeDate) }
-        @JavascriptInterface fun takePhoto(flags: Int, tapeSpeed: Int, strength: Float, useOsd: Boolean, osdStyle: Int, useDate: Boolean) {
-            runOnUiThread { takePhoto(flags, tapeSpeed, strength, useOsd, osdStyle, useDate) }
+        @JavascriptInterface fun setAspectRatio(ratio: String) { safeUi("Aspect ratio") { setAspect(ratio) } }
+        @JavascriptInterface fun setVideoQuality(index: Int) { safeUi("Video quality") { setQuality(index) } }
+
+        @JavascriptInterface fun setOsdSettings(enabled: Boolean, style: Int, includeDate: Boolean) {
+            updateOutputOsd(enabled, style, includeDate)
         }
-        @JavascriptInterface fun startRecording(index: Int) { runOnUiThread { startVideo(index) } }
-        @JavascriptInterface fun stopRecording() { runOnUiThread { stopVideo() } }
+        @JavascriptInterface fun setNtscSettings(enabled: Boolean, strength: Int, vhsPreset: Boolean) {
+            updateRealtimeNtsc(enabled, strength, vhsPreset)
+        }
+
+        @JavascriptInterface fun takePhoto(flags: Int, tapeSpeed: Int, strength: Float, useOsd: Boolean, osdStyle: Int, useDate: Boolean) {
+            safeUi("Photo capture") { takePhoto(flags, tapeSpeed, strength, useOsd, osdStyle, useDate) }
+        }
+        @JavascriptInterface fun startRecording(index: Int) { safeUi("Video recording") { startVideo(index) } }
+        @JavascriptInterface fun stopRecording() { safeUi("Stop recording") { stopVideo() } }
     }
 
     override fun onDestroy() {
