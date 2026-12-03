@@ -458,7 +458,7 @@
     mode: 'photo', recording: false, seconds: 0, timer: null,
     nightVision: false, osd: 1, osdEnabled: true, dateEnabled: true,
     zoom: 1, fpsMode: '60i', qualityIndex: 0, camera: 'back', battery: null, language: 'vi',
-    fisheye: false, fisheyeAvailable: false, maxZoom: 24, aspect: '4:3', ntscEnabled: true, effectStrength: 55
+    fisheye: false, fisheyeAvailable: false, maxZoom: 24, aspect: '4:3', ntscEnabled: true, ntscVhsPreset: true, effectStrength: 55
   };
   try { state.language = localStorage.getItem('ntsc-camera-language') || 'vi'; } catch (_) {}
   if (!translations[state.language]) state.language = 'vi';
@@ -505,16 +505,6 @@
     $('qualitySetting').textContent = qualities[state.qualityIndex].setting;
     const zoomLabel = state.fisheye ? (window.__fisheyeEquivalent || 0.5).toFixed(1) + 'X FISH' : state.zoom.toFixed(1) + 'X';
     $('stateReadout').textContent = 'OSD ' + state.osd + ' · ' + tapeLabel() + ' · ' + zoomLabel;
-    $('liveOsd').hidden = !state.osdEnabled;
-    $('liveOsdFull').hidden = state.osd !== 1;
-    $('liveTapeBlock').hidden = state.osd !== 1;
-    $('liveZoomBar').hidden = state.osd !== 2;
-    $('liveDateBlock').hidden = !state.dateEnabled;
-    $('liveTape').textContent = tapeLabel();
-    $('liveTimer').textContent = timer;
-    $('liveDate').textContent = date;
-    $('liveTime').textContent = time;
-    $('liveBatteryFill').style.width = state.battery == null ? '70%' : state.battery + '%';
     $('zoomRange').disabled = state.fisheye;
     $('zoomRange').max = String(state.maxZoom);
     $('zoomRange').value = String(state.zoom);
@@ -558,12 +548,83 @@
       }
     } catch (_) {}
   }
+  function syncRealtimeNtscSettings() {
+    try {
+      if (window.AndroidCameraBridge && typeof window.AndroidCameraBridge.setNtscSettings === 'function') {
+        window.AndroidCameraBridge.setNtscSettings(state.ntscEnabled, state.effectStrength, state.ntscVhsPreset);
+      }
+    } catch (_) {}
+  }
   function setOsd(style) {
     state.osd = style;
     document.querySelectorAll('[data-osd]').forEach(btn => btn.classList.toggle('active', Number(btn.dataset.osd) === style));
     renderStatus();
     syncNativeOsdSettings();
   }
+  function renderAlbum(items) {
+    const grid = $('albumGrid');
+    grid.replaceChildren();
+    if (!Array.isArray(items) || items.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'album-empty';
+      empty.textContent = tr('albumEmpty');
+      grid.appendChild(empty);
+      return;
+    }
+    items.forEach(item => {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'album-card';
+      const image = document.createElement('img');
+      image.className = 'album-thumb';
+      image.alt = String(item.title || '');
+      if (item.thumbnail) image.src = 'data:image/jpeg;base64,' + item.thumbnail;
+      else {
+        image.style.display = 'none';
+        const placeholder = document.createElement('div');
+        placeholder.className = 'album-thumb album-thumb-placeholder';
+        placeholder.textContent = item.mime === 'video/mp4' ? '▶' : '▧';
+        card.appendChild(placeholder);
+      }
+      const meta = document.createElement('div');
+      meta.className = 'album-meta';
+      const kind = document.createElement('span');
+      kind.className = 'album-kind';
+      kind.textContent = item.mime === 'video/mp4' ? 'VIDEO' : 'PHOTO';
+      const title = document.createElement('span');
+      title.className = 'album-name';
+      title.textContent = String(item.title || 'NTSC media');
+      const date = document.createElement('span');
+      date.className = 'album-date';
+      date.textContent = new Date(Number(item.date) || Date.now()).toLocaleString();
+      meta.append(kind, title, date);
+      if (item.thumbnail) card.appendChild(image);
+      card.appendChild(meta);
+      card.addEventListener('click', () => {
+        try {
+          const opened = window.AndroidCameraBridge && window.AndroidCameraBridge.openMedia(String(item.uri), String(item.mime || 'application/octet-stream'));
+          if (!opened) toast('CANNOT OPEN THIS MEDIA');
+        } catch (_) { toast('CANNOT OPEN THIS MEDIA'); }
+      });
+      grid.appendChild(card);
+    });
+  }
+
+  function refreshAlbum() {
+    try {
+      const raw = window.AndroidCameraBridge ? window.AndroidCameraBridge.getRecentMediaJson() : '[]';
+      renderAlbum(JSON.parse(raw || '[]'));
+    } catch (_) {
+      renderAlbum([]);
+      toast('ALBUM UNAVAILABLE');
+    }
+  }
+
+  function openAlbum() {
+    $('albumScrim').classList.add('open');
+    refreshAlbum();
+  }
+
   function updateBattery(percent) {
     const valid = Number.isFinite(percent) && percent >= 0 && percent <= 100;
     state.battery = valid ? Math.round(percent) : null;
