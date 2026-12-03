@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<meta name="color-scheme" content="dark">
+<title>NTSC CAMERA PORT ANDROID · 1.0.0</title>
+<style>
+  :root {
+    --bg: #050505;
+    --panel: #141414;
+    --panel-2: #1b1b1e;
+    --panel-3: #29292d;
+    --edge: #47474b;
+    --white: #f3f3ef;
+    --muted: #929297;
+    --blue: #2f6bff;
+    --yellow: #f5c518;
+    --purple: #c86bff;
+    --green: #d3efc8;
+    --left-pad: 5%;
+    --right-pad: 3%;
+    --control-gap: 2.0vmin;
+    --bevel: linear-gradient(180deg, #55555a 0%, #3e3e43 28%, #2b2b2f 100%);
+    --yellow-bevel: linear-gradient(180deg, #ffdf64 0%, #ffd02b 48%, #e8b400 100%);
+    --purple-bevel: linear-gradient(180deg, #d36cff 0%, #b347e9 55%, #8523d7 100%);
+    --side-dots: radial-gradient(circle, rgba(255,255,255,.075) .65px, transparent .85px) 0 0 / 6px 6px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(--bg); color:var(--white); }
+  body { font-family: Arial, Helvetica, sans-serif; touch-action: manipulation; }
+  button { color:inherit; font:inherit; border:0; cursor:pointer; user-select:none; }
+  button:focus-visible, input:focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
+  .app-shell {
+    position:relative; width:100vw; height:100vmin; overflow:hidden; background:var(--bg);
+    display:grid; grid-template-columns:16% 5% 58% 6% 5% 10%;
+    isolation:isolate;
+  }
+  .left-rail, .right-rail {
+    position:relative; min-width:0; height:100%;
+    background-color:var(--panel); background-image:var(--side-dots);
+    border-color:#252529; border-style:solid;
+  }
+  .left-rail { border-width:0 1px 0 0; padding:4.2vmin 13% 4vmin 20%; display:flex; flex-direction:column; align-items:center; }
+  .right-rail { grid-column:6; border-width:0 0 0 1px; padding:3vmin 10% 3vmin 9%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--control-gap); }
+  .brand-mark {
+    width:54%; height:5.5vmin; min-height:18px; max-height:44px; border-radius:5px;
+    background:linear-gradient(180deg,#c7c7c7,#858589); box-shadow:inset 0 1px 1px #fff8,0 3px 8px #000a;
+    margin-bottom:4.4vmin; opacity:.9;
+  }
+  .rail-group { width:100%; display:flex; flex-direction:column; align-items:center; gap:1vmin; margin-bottom:3.4vmin; }
+  .eyebrow, .control-label, .micro-label { font-weight:800; letter-spacing:.12em; text-transform:uppercase; white-space:nowrap; }
+  .eyebrow { font-size:clamp(7px,1.12vmin,12px); color:#dedede; }
+  .control-label { font-size:clamp(6px,.95vmin,10px); }
+  .micro-label { font-size:clamp(6px,.76vmin,9px); color:var(--muted); }
+  .bevel-button {
+    display:grid; place-items:center; width:100%; aspect-ratio:1 / .9; border-radius:20%;
+    background:var(--bevel); border:1px solid #727277; border-top-color:#a2a2a6;
+    box-shadow:inset 0 1px 0 #ffffff35, inset 0 -3px 5px #0008, 0 5px 8px #000b;
+    transition:transform .09s ease, filter .09s ease, box-shadow .09s ease;
+  }
+  .bevel-button:active, .pill-button:active, .shutter:active, .segment:active {
+    transform:translateY(2px) scale(.985); filter:brightness(1.18);
+    box-shadow:inset 0 3px 8px #000a, 0 1px 2px #0008;
+  }
+  .bevel-button svg { width:48%; height:48%; stroke:#f8f8f4; }
+  .zoom-capsule {
+    margin-top:auto; margin-bottom:1vmin; height:29vmin; min-height:88px; max-height:250px; width:64%;
+    border-radius:999px; background:linear-gradient(180deg,#29292d,#111113);
+    border:1px solid #48484d; box-shadow:inset 0 2px 5px #000b, 0 4px 9px #000b;
+    display:flex; flex-direction:column; align-items:center; justify-content:space-evenly; padding:8% 0;
+    color:#e8e8e4; font-weight:900; font-size:clamp(13px,2.4vmin,25px); letter-spacing:.08em;
+  }
+  .zoom-capsule .zoom-divider { width:52%; height:1px; background:#69696d; box-shadow:0 1px #000; }
+  .zoom-track-wrap { position:relative; width:100%; height:100%; display:flex; justify-content:center; align-items:center; }
+  input[type="range"].zoom-range {
+    -webkit-appearance:none; appearance:none; writing-mode:vertical-lr; direction:rtl;
+    width:100%; height:9vmin; min-height:36px; background:transparent; margin:0;
+  }
+  input[type="range"].zoom-range::-webkit-slider-runnable-track { width:3px; background:linear-gradient(180deg,#777,#3a3a3d); border-radius:5px; }
+  input[type="range"].zoom-range::-webkit-slider-thumb {
+    -webkit-appearance:none; width:13px; height:13px; border-radius:50%; background:#f3f3ef; border:2px solid #333;
+    box-shadow:0 1px 4px #000;
+  }
+  .preview-zone { grid-column:3; min-width:0; min-height:0; display:flex; align-items:center; justify-content:center; padding:3vmin 0; background:#080808; }
+  .preview-shell {
+    width:100%; height:94%; display:flex; align-items:center; justify-content:center;
+    border-radius:clamp(12px,2.2vmin,28px); background:linear-gradient(145deg,#101012,#050505 48%,#151517);
+    border:1px solid #29292d; box-shadow:0 12px 34px #000d, inset 0 1px 0 #ffffff0a, inset 0 -2px 4px #000;
+    padding:2.2%;
+  }
+  #preview {
+    width:min(100%, calc(88vmin * 4 / 3)); max-height:88vmin; aspect-ratio:4 / 3;
+    border-radius:clamp(3px,.7vmin,9px); background:#1b1b1b; border:1px solid #28282a;
+    box-shadow:inset 0 0 36px #0008; transition:background .2s ease, box-shadow .2s ease;
+  }
+  #preview.night-vision {
+    background:#d3eacb;
+    box-shadow:inset 0 0 48px rgba(64,110,58,.16), 0 0 34px rgba(174,224,153,.18);
+  }
+  .tool-rail { grid-column:5; height:100%; min-width:0; padding:5.5vmin 8% 5vmin; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.35vmin; background:#090909; }
+  .pill-button {
+    width:76%; min-width:28px; border-radius:999px; border:2px solid #3a3a3e;
+    background:linear-gradient(180deg,#090909,#020202); box-shadow:inset 0 1px 2px #fff08,0 3px 6px #000b;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.7vmin;
+    transition:transform .09s ease, filter .09s ease; padding:1.2vmin 0;
+  }
+  .aspect-button { height:9vmin; min-height:38px; }
+  .aspect-icon { width:43%; height:30%; border:2px solid #c6c6c7; border-radius:2px; position:relative; }
+  .aspect-icon:after { content:""; position:absolute; width:25%; height:25%; right:0; bottom:0; border-top:1px solid #c6c6c7; border-left:1px solid #c6c6c7; }
+  .aspect-button span { font-size:clamp(7px,1.05vmin,11px); color:#c8c8c8; font-weight:800; }
+  .sliders-button { flex:1; min-height:78px; max-height:23vmin; gap:1vmin; position:relative; }
+  .sliders-icon { display:flex; flex-direction:column; gap:1vmin; width:48%; }
+  .sliders-icon i { display:block; height:2px; background:#dedede; border-radius:2px; position:relative; }
+  .sliders-icon i:before { content:""; position:absolute; left:30%; top:-3px; width:7px; height:7px; border-radius:50%; background:#bcbcbc; border:1px solid #303030; }
+  .sliders-icon i:nth-child(2):before { left:66%; }
+  .sliders-icon i:nth-child(3):before { left:45%; }
+  .blue-dot { position:absolute; right:18%; top:10%; width:6px; height:6px; border-radius:50%; background:var(--blue); box-shadow:0 0 6px #2f6bff99; }
+  .button-divider { width:48%; height:1px; background:#414145; margin:.5vmin 0; }
+  .back-chevron { font-size:clamp(16px,2.4vmin,26px); line-height:1; color:#bdbdc1; transform:scaleX(.85); }
+  .fps-button { height:10vmin; min-height:42px; }
+  .fps-number { font-size:clamp(15px,2.3vmin,24px); font-weight:900; line-height:.95; }
+  .fps-caption { font-size:clamp(6px,.8vmin,9px); color:#bdbdc0; font-weight:800; letter-spacing:.12em; }
+  .sparkle { font-size:clamp(12px,1.9vmin,20px); color:#89898e; height:1.8vmin; line-height:1; margin:-.2vmin 0; }
+  .quality-button { height:8vmin; min-height:34px; font-size:clamp(13px,2vmin,21px); font-weight:900; letter-spacing:.04em; }
+  .right-control { width:100%; display:flex; flex-direction:column; align-items:center; gap:.85vmin; }
+  .right-control .control-label { font-size:clamp(6px,1vmin,11px); }
+  .right-button {
+    width:54%; aspect-ratio:1; border-radius:27%; display:grid; place-items:center;
+    background:var(--bevel); border:1px solid #6c6c70; border-top-color:#a2a2a6;
+    box-shadow:inset 0 1px 0 #ffffff38, inset 0 -3px 5px #0008, 0 4px 8px #000b;
+    transition:transform .09s ease, filter .09s ease;
+  }
+  .right-button:active { transform:translateY(2px); filter:brightness(1.18); }
+  .right-button svg { width:54%; height:54%; stroke:#f5f5f1; }
+  .flash-label { color:var(--yellow); }
+  .flash-button { background:var(--yellow-bevel); border-color:#ffe888; border-top-color:#fff4bf; }
+  .flash-button svg { stroke:#201b06; fill:#201b06; }
+  .flash-button.active { box-shadow:0 0 0 2px #f5c51833,0 0 18px #f5c51833,inset 0 1px 0 #fff; }
+  .shutter-wrap { width:100%; display:flex; justify-content:center; padding:.3vmin 0; }
+  .shutter {
+    width:min(16vmin,82%); aspect-ratio:1; border-radius:50%; padding:0; display:grid; place-items:center;
+    background:radial-gradient(circle,#171719 57%,#080808 58%,#39393d 68%,#141416 72%);
+    border:1px solid #646469; box-shadow:0 5px 11px #000c,inset 0 2px 5px #ffffff1a;
+    transition:transform .09s ease, filter .09s ease;
+  }
+  .shutter-core { width:67%; height:67%; border-radius:50%; background:#f4f4ef; border:3px solid white; box-shadow:0 0 0 2px #101010, inset 0 1px 2px #fff; }
+  .shutter.video .shutter-core { width:45%; height:45%; border-radius:25%; background:#d92e28; border:0; box-shadow:0 0 0 2px #fff,0 0 0 4px #111; }
+  .shutter.recording .shutter-core { width:36%; height:36%; border-radius:5px; }
+  .mode-group { width:100%; display:flex; flex-direction:column; align-items:center; gap:.8vmin; }
+  .mode-switch {
+    width:88%; border-radius:999px; padding:4px; display:grid; grid-template-columns:1fr 1fr; gap:3px;
+    background:linear-gradient(180deg,#090909,#030303); border:1px solid #49494d; box-shadow:inset 0 2px 5px #000b,0 2px 4px #0008;
+  }
+  .segment { height:5.3vmin; min-height:25px; min-width:0; border-radius:999px; background:transparent; color:#88888d; display:grid; place-items:center; transition:all .12s ease; }
+  .segment svg { width:42%; height:42%; stroke:currentColor; }
+  .segment.selected { background:linear-gradient(180deg,#65656a,#414145); color:#fff; box-shadow:inset 0 1px 0 #ffffff55,0 2px 4px #000a; }
+  .filter-label { color:var(--purple); }
+  .filter-button { background:var(--purple-bevel); border-color:#df98ff; border-top-color:#f1c5ff; }
+  .filter-button svg { stroke:#fff; }
+  .state-readout { position:absolute; left:50%; bottom:1.2vmin; transform:translateX(-50%); color:#66666b; font-size:clamp(6px,.7vmin,8px); letter-spacing:.1em; white-space:nowrap; pointer-events:none; }
+
+  /* Configuration drawer: OSD is previewed here, never painted over the empty camera preview. */
+  .scrim { position:fixed; inset:0; z-index:20; display:none; align-items:center; justify-content:center; background:#000b; padding:3vmin 3vw; }
+  .scrim.open { display:flex; }
+  .dialog { width:min(680px,88vw); max-height:90vmin; overflow:auto; border-radius:18px; border:1px solid #55555b; background:linear-gradient(145deg,#222226,#101012); box-shadow:0 20px 60px #000e,inset 0 1px #ffffff18; padding:clamp(14px,2.3vw,26px); }
+  .dialog-head { display:flex; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid #444449; padding-bottom:12px; margin-bottom:14px; }
+  .dialog-title { font-size:clamp(12px,1.9vmin,18px); font-weight:900; letter-spacing:.15em; }
+  .close-button { width:34px; height:34px; border-radius:50%; background:#343438; color:#eee; font-size:20px; }
+  .setting-row { min-height:42px; display:flex; align-items:center; justify-content:space-between; gap:14px; border-bottom:1px solid #37373b; padding:8px 0; }
+  .setting-name { font-size:clamp(10px,1.35vmin,13px); font-weight:800; letter-spacing:.08em; color:#e5e5e2; }
+  .setting-value { color:#aaaab0; font-size:clamp(10px,1.25vmin,12px); }
+  .language-select { min-width:120px; max-width:52%; border:1px solid #55555b; border-radius:8px; padding:7px 10px; color:#f3f3ef; background:#17171a; font-size:12px; font-weight:700; }
+  .inline-options { display:flex; gap:6px; }
+  .option { border:1px solid #55555b; background:#17171a; color:#bdbdc2; padding:7px 11px; border-radius:8px; font-size:11px; font-weight:800; }
+  .option.active { border-color:#f5c518; background:#3c3418; color:#ffdf55; }
+  .switch { appearance:none; width:39px; height:22px; border:1px solid #55555b; border-radius:99px; background:#303035; position:relative; cursor:pointer; transition:.15s; flex:none; }
+  .switch:before { content:""; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#bbb; transition:.15s; }
+  .switch:checked { background:#b58b08; border-color:#f5c518; }
+  .switch:checked:before { left:19px; background:#fff; }
+  .osd-demo-wrap { margin-top:15px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .osd-demo-card { border:1px solid #45454a; border-radius:10px; padding:9px; background:#0c0c0d; }
+  .osd-demo-title { color:#a5a5aa; font-size:9px; letter-spacing:.13em; font-weight:900; margin-bottom:7px; }
+  .osd-sample { height:clamp(100px,20vmin,165px); aspect-ratio:4/3; max-width:100%; margin:auto; position:relative; background:#000; color:#fff; font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-size:clamp(8px,1.1vmin,11px); line-height:1.18; font-weight:700; letter-spacing:.01em; }
+  .osd-top-left { position:absolute; top:7%; left:7%; }
+  .osd-top-right { position:absolute; top:7%; right:7%; text-align:right; }
+  .osd-bottom-right { position:absolute; bottom:7%; right:7%; text-align:right; }
+  .osd-battery { display:inline-flex; gap:4px; align-items:center; }
+  .battery-shell { width:18px; height:8px; display:inline-block; border:1px solid currentColor; border-radius:1px; position:relative; padding:1px; vertical-align:middle; }
+  .battery-shell:after { content:""; position:absolute; right:-3px; top:2px; height:3px; width:2px; background:currentColor; }
+  .battery-fill { height:100%; width:70%; background:currentColor; display:block; }
+  .tbc { color:#b7e9af; }
+  .night-sample { background:#cfe8c8; color:#173018; }
+  .osd-zoom-lock { position:absolute; top:29%; left:7%; width:30%; display:flex; align-items:center; gap:4px; font-size:8px; }
+  .osd-zoom-line { height:3px; flex:1; background:#efefec; position:relative; }
+  .osd-zoom-line:after { content:""; position:absolute; top:-2px; left:59%; width:6px; height:6px; border-radius:50%; background:#eee; }
+  .fine-print { color:#8e8e94; font-size:10px; line-height:1.45; margin:12px 0 0; }
+  .file-input { display:none; }
+  .toast { position:fixed; z-index:30; left:50%; bottom:4vmin; transform:translate(-50%,20px); opacity:0; pointer-events:none; border:1px solid #5a5a60; border-radius:999px; background:#252529; color:#f6f6f2; padding:9px 15px; font-size:11px; letter-spacing:.04em; box-shadow:0 7px 22px #000b; transition:.2s; white-space:nowrap; }
+  .toast.show { opacity:1; transform:translate(-50%,0); }
+  @media (orientation:portrait) {
+    .app-shell { width:100vh; height:100vw; position:absolute; left:100vw; top:0; transform:rotate(90deg); transform-origin:top left; }
+    .scrim { width:100vh; height:100vw; left:100vw; top:0; transform:rotate(90deg); transform-origin:top left; }
+    .toast { left:50vmin; bottom:4vw; }
+  }
+  @media (max-height:360px) {
+    .left-rail { padding-top:2vmin; padding-bottom:2vmin; }
+    .brand-mark { margin-bottom:2vmin; }
+    .rail-group { margin-bottom:1.8vmin; }
+    .right-rail { gap:1vmin; }
+    .right-control { gap:.4vmin; }
+    .shutter { width:min(14vmin,78%); }
+  }
+</style>
+</head>
+<body>
+<main class="app-shell" id="app">
+  <aside class="left-rail" aria-label="Công cụ bên trái" data-i18n-aria="railLeft">
+    <div class="brand-mark" aria-label="Logo placeholder"></div>
+    <div class="rail-group">
+      <div class="eyebrow" data-i18n="config">CONFIG</div>
+      <button class="bevel-button" id="configButton" aria-label="Mở cấu hình OSD" data-i18n-aria="openSettings">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8.2a3.8 3.8 0 1 0 0 7.6 3.8 3.8 0 0 0 0-7.6Z"/><path d="m19.4 13.5 1.1.8-1.2 2.1-1.3-.5a7.7 7.7 0 0 1-1.5.9l-.2 1.4h-2.5l-.3-1.4a7.7 7.7 0 0 1-1.6-.7l-1.2.6-1.3-2 1-1a7.3 7.3 0 0 1-.1-1.8l-1.1-.8 1.2-2.1 1.3.5a7.7 7.7 0 0 1 1.5-.9l.2-1.4h2.5l.3 1.4a7.7 7.7 0 0 1 1.6.7l1.2-.6 1.3 2-1 1c.2.6.2 1.2.1 1.8Z"/></svg>
+      </button>
+    </div>
+    <div class="rail-group">
+      <div class="eyebrow" data-i18n="import">IMPORT</div>
+      <button class="bevel-button" id="importButton" aria-label="Nhập video" data-i18n-aria="importVideo">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="14" height="14" rx="2"/><path d="m10 8 4 3-4 3V8Z" fill="#f8f8f4" stroke="none"/><path d="M7 20h12a2 2 0 0 0 2-2V8" opacity=".7"/></svg>
+      </button>
+    </div>
+    <div class="zoom-capsule" aria-label="Zoom T đến W">
+      <span>T</span>
+      <div class="zoom-track-wrap"><input id="zoomRange" class="zoom-range" type="range" min="1" max="4" step=".1" value="1" aria-label="Zoom" data-i18n-aria="zoom"></div>
+      <div class="zoom-divider"></div>
+      <span>W</span>
+    </div>
+  </aside>
+
+  <section class="preview-zone" aria-label="Vùng camera preview để trống" data-i18n-aria="preview">
+    <div class="preview-shell"><div id="preview" aria-label="Camera preview 4:3 trống"></div></div>
+  </section>
+
+  <nav class="tool-rail" aria-label="Cài đặt nhanh" data-i18n-aria="quickSettings">
+    <button class="pill-button aspect-button" id="aspectButton" aria-label="Tỷ lệ khung hình 4:3" data-i18n-aria="aspect">
+      <span class="aspect-icon"></span><span>4:3</span>
+    </button>
+    <button class="pill-button sliders-button" id="slidersButton" aria-label="Cài đặt OSD" data-i18n-aria="openSettings">
+      <span class="blue-dot"></span>
+      <span class="sliders-icon"><i></i><i></i><i></i></span>
+      <span class="button-divider"></span><span class="back-chevron">‹</span>
+    </button>
+    <button class="pill-button fps-button" id="fpsButton" aria-label="Chế độ 60i, 30 khung hình mỗi giây" data-i18n-aria="videoScan">
+      <span class="fps-number" id="fpsNumber">60</span><span class="fps-caption">FPS</span>
+    </button>
+    <div class="sparkle" aria-hidden="true">✣</div>
+    <button class="pill-button quality-button" id="qualityButton" aria-label="Độ phân giải HD">HD</button>
+  </nav>
+
+  <aside class="right-rail" aria-label="Điều khiển camera" data-i18n-aria="cameraControls">
+    <div class="right-control">
+      <div class="control-label" data-i18n="switch">SWITCH</div>
+      <button class="right-button" id="switchButton" aria-label="Đổi camera" data-i18n-aria="switchCamera">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h12l-3-3M17 17H5l3 3"/><path d="M19 7v5M5 17v-5"/></svg>
+      </button>
+    </div>
+    <div class="right-control">
+      <div class="control-label flash-label" data-i18n="flash">FLASH</div>
+      <button class="right-button flash-button" id="flashButton" aria-label="Bật Night Vision xanh nhạt" data-i18n-aria="nightToggle">
+        <svg viewBox="0 0 24 24" fill="currentColor" stroke-width="1.2" stroke-linejoin="round"><path d="M13.2 2.5 5.7 13h5l-.7 8.5L18.5 10h-5.1l-.2-7.5Z"/></svg>
+      </button>
+    </div>
+    <div class="shutter-wrap">
+      <button class="shutter" id="shutterButton" aria-label="Chụp ảnh" data-i18n-aria="takePhoto"><span class="shutter-core"></span></button>
+    </div>
+    <div class="mode-group">
+      <div class="control-label" data-i18n="modes">MODES</div>
+      <div class="mode-switch" role="group" aria-label="Chọn chế độ">
+        <button class="segment" id="videoMode" aria-label="Chế độ quay video" data-i18n-aria="videoMode">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="m15 10 6-3v10l-6-3"/></svg>
+        </button>
+        <button class="segment selected" id="photoMode" aria-label="Chế độ chụp ảnh" data-i18n-aria="photoMode">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linejoin="round"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="right-control">
+      <div class="control-label filter-label" data-i18n="filter">FILTER</div>
+      <button class="right-button filter-button" id="filterButton" aria-label="Chọn bộ lọc NTSC" data-i18n-aria="filterControls">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linejoin="round"><path d="M4 5h13v12H4zM7 5v12m7-12v12M17 9l4-2v8l-4-2"/><path d="m8 2 .6 1.5L10 4l-1.4.5L8 6l-.6-1.5L6 4l1.4-.5L8 2Z" fill="#fff" stroke="none"/><path d="m19 2 .5 1.1L21 4l-1.5.5L19 6l-.5-1.5L17 4l1.5-.9L19 2Z" fill="#fff" stroke="none"/></svg>
+      </button>
+    </div>
+    <div class="state-readout" id="stateReadout">OSD 1 · LP · 1.0X</div>
+  </aside>
+</main>
+
+<input class="file-input" id="videoPicker" type="file" accept="video/*">
+
+<div class="scrim" id="configScrim" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+  <section class="dialog">
+    <header class="dialog-head"><div class="dialog-title" id="dialogTitle" data-i18n="dialogTitle">CAMERA CONFIG / OSD</div><button class="close-button" id="closeConfig" aria-label="Đóng" data-i18n-aria="close">×</button></header>
+    <div class="setting-row"><span class="setting-name" data-i18n="osdOutput">OSD OUTPUT</span><input class="switch" id="osdEnabled" type="checkbox" checked></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="osdStyle">OSD STYLE</span><div class="inline-options"><button class="option active" data-osd="1">OSD 1</button><button class="option" data-osd="2">OSD 2</button></div></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="osd2Zoom">OSD 2 ZOOM BAR</span><span class="setting-value" data-i18n="lockedPosition">LOCKED POSITION</span></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="dateStamp">DATE / TIME STAMP</span><input class="switch" id="dateEnabled" type="checkbox" checked></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="batteryIndicator">BATTERY INDICATOR</span><span class="setting-value" id="batterySetting">READING DEVICE…</span></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="tapeStatusLabel">VIDEO TAPE STATUS</span><span class="setting-value" id="tapeStatus">LP · STANDBY</span></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="videoScan">VIDEO SCAN</span><div class="inline-options"><button class="option active" id="scan60">60I / 30 FPS</button><button class="option" id="scan30">30P</button></div></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="videoQuality">VIDEO QUALITY</span><span class="setting-value" id="qualitySetting">480P · HD</span></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="nightVision">NIGHT VISION</span><span class="setting-value" id="nightSetting">OFF</span></div>
+    <div class="setting-row"><label class="setting-name" for="languageSelect" data-i18n="language">LANGUAGE</label><select class="language-select" id="languageSelect" aria-label="Language" data-i18n-aria="language"><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="ja">日本語</option></select></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="author">AUTHOR</span><span class="setting-value">baoaka06</span></div>
+    <div class="osd-demo-wrap">
+      <div class="osd-demo-card"><div class="osd-demo-title" data-i18n="osd1Full">OSD 1 · FULL STATUS</div><div class="osd-sample" id="osdSample1">
+        <div class="osd-top-left"><svg viewBox="0 0 16 12" width="13" height="10" style="vertical-align:middle" aria-hidden="true"><path d="M2 3h3l1-2h4l1 2h3v8H2z" fill="none" stroke="currentColor" stroke-width="1.2"/><circle cx="8" cy="7" r="2" fill="currentColor"/></svg> <span class="osd-battery"><i class="battery-shell"><i class="battery-fill" id="sampleBattery"></i></i></span><br><span class="tbc">TBC</span></div>
+        <div class="osd-top-right"><span id="sampleTape">LP</span><br><span id="sampleTimer">0:00:00</span></div>
+        <div class="osd-bottom-right"><span id="sampleDate1">DEC 3 '26</span><br><span id="sampleTime1">PM 2:59</span></div>
+      </div></div>
+      <div class="osd-demo-card"><div class="osd-demo-title" data-i18n="osd2DateZoom">OSD 2 · DATE / TIME + LOCKED ZOOM</div><div class="osd-sample" id="osdSample2">
+        <div class="osd-zoom-lock"><span>W</span><i class="osd-zoom-line"></i><span>T</span></div>
+        <div class="osd-bottom-right"><span id="sampleDate2">DEC 3 '26</span><br><span id="sampleTime2">PM 2:59</span></div>
+      </div></div>
+    </div>
+    <p class="fine-print" data-i18n="scopeNote">Vùng preview chính luôn để trống để gắn camera stream sau. Các bản OSD ở đây chỉ là mẫu bố cục. Trong bản Android hoàn chỉnh, OSD được bật sẽ phải được ghép vào luồng xuất ảnh/video; trạng thái giao diện này chưa tự ghi hiệu ứng vào tệp media.</p>
+    <p class="fine-print" data-i18n="licenseNote">Chỉ sử dụng cá nhân, phi thương mại. Không được bán ứng dụng, sử dụng ứng dụng cho mục đích thương mại, phát hành lại như sản phẩm của riêng bạn hoặc xóa ghi công tác giả.</p>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const i18n = {
+    vi: {
+      railLeft:'Công cụ bên trái', preview:'Vùng xem trước để trống', quickSettings:'Cài đặt nhanh', cameraControls:'Điều khiển camera',
+      config:'CẤU HÌNH', import:'NHẬP', switch:'ĐỔI CAMERA', flash:'ĐÈN / NIGHT VISION', modes:'CHẾ ĐỘ', filter:'BỘ LỌC', openSettings:'MỞ CÀI ĐẶT', importVideo:'NHẬP VIDEO', zoom:'ZOOM', aspect:'TỶ LỆ 4:3', switchCamera:'ĐỔI CAMERA', nightToggle:'BẬT / TẮT NIGHT VISION', takePhoto:'CHỤP ẢNH', filterControls:'MỞ ĐIỀU KHIỂN BỘ LỌC',
+      dialogTitle:'CÀI ĐẶT CAMERA / OSD', close:'Đóng', osdOutput:'HIỂN THỊ OSD', osdStyle:'KIỂU OSD', osd2Zoom:'THANH ZOOM OSD 2', lockedPosition:'VỊ TRÍ CỐ ĐỊNH', dateStamp:'DẤU NGÀY / GIỜ',
+      batteryIndicator:'PIN THIẾT BỊ', tapeStatusLabel:'TRẠNG THÁI BĂNG', videoScan:'QUÉT VIDEO', videoQuality:'CHẤT LƯỢNG VIDEO', nightVision:'NHÌN ĐÊM', language:'NGÔN NGỮ', author:'TÁC GIẢ',
+      osd1Full:'OSD 1 · ĐẦY ĐỦ TRẠNG THÁI', osd2DateZoom:'OSD 2 · NGÀY / GIỜ + ZOOM CỐ ĐỊNH',
+      scopeNote:'Vùng preview chính luôn để trống để gắn camera stream sau. Hai bản OSD ở đây chỉ là mẫu bố cục. Bản giao diện này chưa ghi OSD hoặc hiệu ứng vào tệp ảnh/video.',
+      licenseNote:'CHỈ DÙNG CÁ NHÂN, PHI THƯƠNG MẠI. Không bán, khai thác thương mại, phát hành lại như sản phẩm của riêng bạn hoặc xóa ghi công tác giả baoaka06.',
+      readingBattery:'ĐANG ĐỌC PIN…', unavailable:'KHÔNG KHẢ DỤNG', standby:'CHỜ', recording:'ĐANG QUAY', nightOn:'BẬT · XANH NHẠT', nightOff:'TẮT',
+      photoMode:'CHẾ ĐỘ CHỤP ẢNH', videoMode:'CHẾ ĐỘ QUAY VIDEO', photo:'ẢNH', video:'VIDEO', startVideo:'BẮT ĐẦU QUAY VIDEO', stopVideo:'DỪNG QUAY VIDEO', cameraPreviewMissing:'PREVIEW CAMERA CHƯA KẾT NỐI',
+      recordStarted:'SP · BẮT ĐẦU QUAY', recordStopped:'DỪNG QUAY · {time}', nightEnabled:'NIGHT VISION · XANH NHẠT', nightDisabled:'ĐÃ TẮT NIGHT VISION',
+      frontCamera:'CAMERA TRƯỚC', rearCamera:'CAMERA SAU', importPrefix:'ĐÃ CHỌN · ', filterControls:'ĐIỀU KHIỂN BỘ LỌC NTSC',
+      osdOn:'ĐÃ BẬT OSD', osdOff:'ĐÃ TẮT OSD', scan60:'60I · 30 FPS', scan30:'30P · 30 FPS', aspectLocked:'TỶ LỆ PREVIEW · KHÓA 4:3',
+      qualityPrefix:'ĐỘ PHÂN GIẢI · ',
+    },
+    en: {
+      railLeft:'Left controls', preview:'Blank preview area', quickSettings:'Quick settings', cameraControls:'Camera controls',
+      config:'CONFIG', import:'IMPORT', switch:'SWITCH', flash:'FLASH / NIGHT VISION', modes:'MODES', filter:'FILTER', openSettings:'OPEN SETTINGS', importVideo:'IMPORT VIDEO', zoom:'ZOOM', aspect:'4:3 ASPECT', switchCamera:'SWITCH CAMERA', nightToggle:'TOGGLE NIGHT VISION', takePhoto:'TAKE PHOTO', filterControls:'OPEN FILTER CONTROLS',
+      dialogTitle:'CAMERA CONFIG / OSD', close:'Close', osdOutput:'OSD OUTPUT', osdStyle:'OSD STYLE', osd2Zoom:'OSD 2 ZOOM BAR', lockedPosition:'LOCKED POSITION', dateStamp:'DATE / TIME STAMP',
+      batteryIndicator:'DEVICE BATTERY', tapeStatusLabel:'VIDEO TAPE STATUS', videoScan:'VIDEO SCAN', videoQuality:'VIDEO QUALITY', nightVision:'NIGHT VISION', language:'LANGUAGE', author:'AUTHOR',
+      osd1Full:'OSD 1 · FULL STATUS', osd2DateZoom:'OSD 2 · DATE / TIME + LOCKED ZOOM',
+      scopeNote:'The main preview is intentionally blank for a future camera stream. The two OSD panels are layout samples only. This UI build does not burn OSD or effects into photo/video files.',
+      licenseNote:'PERSONAL, NON-COMMERCIAL USE ONLY. Do not sell, commercially exploit, re-release as your own product, or remove the author credit for baoaka06.',
+      readingBattery:'READING BATTERY…', unavailable:'UNAVAILABLE', standby:'STANDBY', recording:'RECORDING', nightOn:'ON · PALE GREEN', nightOff:'OFF',
+      photoMode:'PHOTO MODE', videoMode:'VIDEO MODE', photo:'PHOTO', video:'VIDEO', startVideo:'START VIDEO RECORDING', stopVideo:'STOP VIDEO RECORDING', cameraPreviewMissing:'CAMERA PREVIEW NOT CONNECTED',
+      recordStarted:'SP · RECORDING', recordStopped:'RECORD STOP · {time}', nightEnabled:'NIGHT VISION · PALE GREEN', nightDisabled:'NIGHT VISION OFF',
+      frontCamera:'FRONT CAMERA', rearCamera:'REAR CAMERA', importPrefix:'IMPORTED · ', filterControls:'NTSC FILTER CONTROLS',
+      osdOn:'OSD OUTPUT ON', osdOff:'OSD OUTPUT OFF', scan60:'60I · 30 FPS', scan30:'30P · 30 FPS', aspectLocked:'PREVIEW ASPECT · 4:3 LOCKED',
+      qualityPrefix:'VIDEO QUALITY · ',
+    },
+    ja: {
+      railLeft:'左側コントロール', preview:'空のプレビュー領域', quickSettings:'クイック設定', cameraControls:'カメラ操作',
+      config:'設定', import:'インポート', switch:'カメラ切替', flash:'フラッシュ / ナイトビジョン', modes:'モード', filter:'フィルター', openSettings:'設定を開く', importVideo:'動画を読み込む', zoom:'ズーム', aspect:'4:3 比率', switchCamera:'カメラ切替', nightToggle:'ナイトビジョン切替', takePhoto:'写真を撮る', filterControls:'フィルター設定を開く',
+      dialogTitle:'カメラ設定 / OSD', close:'閉じる', osdOutput:'OSD出力', osdStyle:'OSDスタイル', osd2Zoom:'OSD 2 ズームバー', lockedPosition:'位置固定', dateStamp:'日付 / 時刻表示',
+      batteryIndicator:'端末バッテリー', tapeStatusLabel:'録画テープ状態', videoScan:'映像スキャン', videoQuality:'映像品質', nightVision:'ナイトビジョン', language:'言語', author:'作者',
+      osd1Full:'OSD 1 · 全ステータス', osd2DateZoom:'OSD 2 · 日付 / 時刻 + 固定ズーム',
+      scopeNote:'メインプレビューは将来のカメラ映像用に空白です。2種類のOSDはレイアウト見本です。このUI版は写真や動画にOSDやエフェクトを書き込みません。',
+      licenseNote:'個人利用・非営利利用のみ。販売、商用利用、自分の作品としての再公開、作者 baoaka06 の表示削除は禁止されています。',
+      readingBattery:'バッテリーを確認中…', unavailable:'利用不可', standby:'待機中', recording:'録画中', nightOn:'オン · 淡い緑色', nightOff:'オフ',
+      photoMode:'写真モード', videoMode:'動画モード', photo:'写真', video:'動画', startVideo:'動画撮影を開始', stopVideo:'動画撮影を停止', cameraPreviewMissing:'カメラプレビュー未接続',
+      recordStarted:'SP · 録画開始', recordStopped:'録画停止 · {time}', nightEnabled:'ナイトビジョン · 淡い緑色', nightDisabled:'ナイトビジョン オフ',
+      frontCamera:'フロントカメラ', rearCamera:'リアカメラ', importPrefix:'選択済み · ', filterControls:'NTSCフィルター設定',
+      osdOn:'OSD出力オン', osdOff:'OSD出力オフ', scan60:'60I · 30 FPS', scan30:'30P · 30 FPS', aspectLocked:'プレビュー比率 · 4:3固定',
+      qualityPrefix:'映像品質 · ',
+    }
+  };
+  function tr(key, vars = {}) {
+    const pack = translations[state?.language || 'vi'] || translations.vi;
+    return String(pack[key] ?? translations.en[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(vars[name] ?? ''));
+  }
+  function applyLanguage(language) {
+    const selected = Object.prototype.hasOwnProperty.call(translations, language) ? language : 'vi';
+    if (typeof state !== 'undefined') state.language = selected;
+    document.documentElement.lang = selected;
+    document.querySelectorAll('[data-i18n]').forEach(node => {
+      const key = node.getAttribute('data-i18n');
+      const value = translations[selected][key];
+      if (value !== undefined) node.textContent = value;
+    });
+    document.querySelectorAll('[data-i18n-aria]').forEach(node => {
+      const key = node.getAttribute('data-i18n-aria');
+      const value = translations[selected][key];
+      if (value !== undefined) node.setAttribute('aria-label', value);
+    });
+    if ($('languageSelect')) $('languageSelect').value = selected;
+    try { localStorage.setItem('ntsc-camera-language', selected); } catch (_) {}
+    if (typeof renderStatus === 'function') renderStatus();
+    if ($('batterySetting') && state?.battery == null) $('batterySetting').textContent = tr('unavailable');
+  }
+
+  const state = {
+    mode: 'photo', recording: false, seconds: 0, timer: null,
+    nightVision: false, osd: 1, osdEnabled: true, dateEnabled: true,
+    zoom: 1, fpsMode: '60i', qualityIndex: 0, camera: 'back', battery: null, language: 'vi'
+  };
+  try { state.language = localStorage.getItem('ntsc-camera-language') || 'vi'; } catch (_) {}
+  if (!translations[state.language]) state.language = 'vi';
+  const qualities = [
+    { label: 'HD', setting: '480P · HD' },
+    { label: 'HD+', setting: '720P · HD+' },
+    { label: 'FHD', setting: '1080P · FHD' }
+  ];
+  let toastTimer = null;
+
+  function toast(message) {
+    const node = $('toast'); node.textContent = message; node.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => node.classList.remove('show'), 1900);
+  }
+  function formatTimer(total) {
+    const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+    return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  }
+  function timeParts(now = new Date()) {
+    const month = now.toLocaleString('en-US', { month: 'short' }).toUpperCase();
+    const day = now.getDate();
+    const year = String(now.getFullYear()).slice(-2);
+    const hours = now.getHours();
+    const suffix = hours >= 12 ? 'PM' : 'AM';
+    const hour12 = hours % 12 || 12;
+    const minute = String(now.getMinutes()).padStart(2, '0');
+    return { date: `${month} ${day} '${year}`, time: `${suffix} ${hour12}:${minute}` };
+  }
+  function tapeLabel() { return state.recording ? 'SP' : 'LP'; }
+  function renderStatus() {
+    const {date, time} = timeParts();
+    const timer = formatTimer(state.seconds);
+    $('sampleTape').textContent = tapeLabel();
+    $('sampleTimer').textContent = timer;
+    $('sampleDate1').textContent = date;
+    $('sampleTime1').textContent = time;
+    $('sampleDate2').textContent = date;
+    $('sampleTime2').textContent = time;
+    $('sampleTimer').style.display = state.osdEnabled && state.osd === 1 ? '' : 'none';
+    $('sampleDate1').parentElement.style.display = state.dateEnabled ? '' : 'none';
+    $('sampleDate2').parentElement.style.display = state.dateEnabled ? '' : 'none';
+    $('tapeStatus').textContent = `${tapeLabel()} · ${state.recording ? tr('recording') : tr('standby')}`;
+    $('nightSetting').textContent = state.nightVision ? tr('nightOn') : tr('nightOff');
+    $('qualitySetting').textContent = qualities[state.qualityIndex].setting;
+    $('stateReadout').textContent = `OSD ${state.osd} · ${tapeLabel()} · ${state.zoom.toFixed(1)}X`;
+    $('osdSample1').style.opacity = state.osd === 1 ? '1' : '.55';
+    $('osdSample2').style.opacity = state.osd === 2 ? '1' : '.55';
+  }
+  function setMode(mode) {
+    state.mode = mode;
+    $('photoMode').classList.toggle('selected', mode === 'photo');
+    $('videoMode').classList.toggle('selected', mode === 'video');
+    $('shutterButton').classList.toggle('video', mode === 'video');
+    $('shutterButton').classList.toggle('recording', mode === 'video' && state.recording);
+    $('shutterButton').setAttribute('aria-label', mode === 'video' ? (state.recording ? tr('stopVideo') : tr('startVideo')) : tr('takePhoto'));
+    if (mode === 'photo' && state.recording) stopRecording();
+    toast(mode === 'photo' ? tr('photoMode') : tr('videoMode'));
+  }
+  function startRecording() {
+    if (state.mode !== 'video' || state.recording) return;
+    state.recording = true; state.seconds = 0;
+    state.timer = setInterval(() => { state.seconds += 1; renderStatus(); }, 1000);
+    $('shutterButton').classList.add('recording');
+    renderStatus(); toast(tr('recordStarted'));
+  }
+  function stopRecording() {
+    if (!state.recording) return;
+    state.recording = false; clearInterval(state.timer); state.timer = null;
+    $('shutterButton').classList.remove('recording'); renderStatus(); toast(tr('recordStopped', {time: formatTimer(state.seconds)}));
+  }
+  function setNightVision(enabled) {
+    state.nightVision = enabled;
+    $('preview').classList.toggle('night-vision', enabled);
+    $('osdSample1').classList.toggle('night-sample', enabled);
+    $('osdSample2').classList.toggle('night-sample', enabled);
+    $('flashButton').classList.toggle('active', enabled);
+    $('flashButton').setAttribute('aria-pressed', String(enabled));
+    renderStatus();
+    toast(enabled ? tr('nightEnabled') : tr('nightDisabled'));
+  }
+  function setOsd(style) {
+    state.osd = style;
+    document.querySelectorAll('[data-osd]').forEach(btn => btn.classList.toggle('active', Number(btn.dataset.osd) === style));
+    renderStatus();
+  }
+  function updateBattery(percent) {
+    const valid = Number.isFinite(percent) && percent >= 0 && percent <= 100;
+    state.battery = valid ? Math.round(percent) : null;
+    const label = state.battery === null ? tr('unavailable') : `${state.battery}%`;
+    $('batterySetting').textContent = label;
+    const width = state.battery === null ? '70%' : `${state.battery}%`;
+    $('sampleBattery').style.width = width;
+  }
+  async function readBattery() {
+    // Native Android WebView bridge can expose the real BatteryManager percentage.
+    try {
+      if (window.AndroidCameraBridge && typeof window.AndroidCameraBridge.getBatteryPercent === 'function') {
+        const level = Number(window.AndroidCameraBridge.getBatteryPercent());
+        if (level >= 0 && level <= 100) { updateBattery(level); return; }
+      }
+      if (window.NativeCamera && typeof window.NativeCamera.batteryPercent === 'function') {
+        const level = Number(window.NativeCamera.batteryPercent());
+        if (level >= 0 && level <= 100) { updateBattery(level); return; }
+      }
+    } catch (_) { /* Continue to the browser API. */ }
+    // Use the browser battery API only when the device exposes it; never invent a level.
+    try {
+      if (navigator.getBattery) {
+        const battery = await navigator.getBattery();
+        const sync = () => updateBattery(battery.level * 100);
+        sync(); battery.addEventListener('levelchange', sync); return;
+      }
+    } catch (_) { /* Unsupported in some Android WebViews. */ }
+    updateBattery(NaN);
+  }
+
+  $('languageSelect').addEventListener('change', event => { applyLanguage(event.target.value); toast(event.target.value.toUpperCase()); });
+  applyLanguage(state.language);
+
+  $('configButton').addEventListener('click', () => $('configScrim').classList.add('open'));
+  $('slidersButton').addEventListener('click', () => $('configScrim').classList.add('open'));
+  $('closeConfig').addEventListener('click', () => $('configScrim').classList.remove('open'));
+  $('configScrim').addEventListener('click', (event) => { if (event.target === $('configScrim')) $('configScrim').classList.remove('open'); });
+  document.querySelectorAll('[data-osd]').forEach(btn => btn.addEventListener('click', () => setOsd(Number(btn.dataset.osd))));
+  $('osdEnabled').addEventListener('change', event => { state.osdEnabled = event.target.checked; renderStatus(); toast(state.osdEnabled ? tr('osdOn') : tr('osdOff')); });
+  $('dateEnabled').addEventListener('change', event => { state.dateEnabled = event.target.checked; renderStatus(); });
+  $('photoMode').addEventListener('click', () => setMode('photo'));
+  $('videoMode').addEventListener('click', () => setMode('video'));
+  $('shutterButton').addEventListener('click', () => {
+    if (state.mode === 'video') state.recording ? stopRecording() : startRecording();
+    else toast(`${tr('photo')} · ${tr('cameraPreviewMissing')}`);
+  });
+  $('flashButton').addEventListener('click', () => setNightVision(!state.nightVision));
+  $('switchButton').addEventListener('click', () => { state.camera = state.camera === 'back' ? 'front' : 'back'; toast(state.camera === 'front' ? tr('frontCamera') : tr('rearCamera')); });
+  $('filterButton').addEventListener('click', () => { $('configScrim').classList.add('open'); toast(tr('filterControls')); });
+  $('importButton').addEventListener('click', () => $('videoPicker').click());
+  $('videoPicker').addEventListener('change', event => {
+    const file = event.target.files && event.target.files[0];
+    if (file) toast(`${tr('importPrefix')}${file.name.slice(0, 28)}`);
+    event.target.value = '';
+  });
+  $('zoomRange').addEventListener('input', event => {
+    state.zoom = Number(event.target.value); renderStatus();
+  });
+  $('fpsButton').addEventListener('click', () => {
+    state.fpsMode = state.fpsMode === '60i' ? '30p' : '60i';
+    $('fpsNumber').textContent = state.fpsMode === '60i' ? '60' : '30';
+    $('fpsButton').setAttribute('aria-label', state.fpsMode === '60i' ? tr('scan60') : tr('scan30'));
+    $('scan60').classList.toggle('active', state.fpsMode === '60i');
+    $('scan30').classList.toggle('active', state.fpsMode === '30p');
+    toast(state.fpsMode === '60i' ? tr('scan60') : tr('scan30'));
+  });
+  $('scan60').addEventListener('click', () => { state.fpsMode='60i'; $('fpsNumber').textContent='60'; $('scan60').classList.add('active'); $('scan30').classList.remove('active'); toast(tr('scan60')); });
+  $('scan30').addEventListener('click', () => { state.fpsMode='30p'; $('fpsNumber').textContent='30'; $('scan30').classList.add('active'); $('scan60').classList.remove('active'); toast(tr('scan30')); });
+  $('qualityButton').addEventListener('click', () => {
+    state.qualityIndex = (state.qualityIndex + 1) % qualities.length;
+    $('qualityButton').textContent = qualities[state.qualityIndex].label;
+    $('qualityButton').setAttribute('aria-label', `${tr('qualityPrefix')}${qualities[state.qualityIndex].setting}`);
+    renderStatus(); toast(`${tr('qualityPrefix')}${qualities[state.qualityIndex].setting}`);
+  });
+  $('aspectButton').addEventListener('click', () => toast(tr('aspectLocked')));
+
+  // Keep OSD clocks current while the main preview remains completely blank.
+  renderStatus(); readBattery(); setInterval(renderStatus, 1000);
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape') $('configScrim').classList.remove('open');
+    if (event.key === ' ' && $('configScrim').classList.contains('open') === false) {
+      event.preventDefault(); $('shutterButton').click();
+    }
+  });
+})();
+</script>
+</body>
+</html>
