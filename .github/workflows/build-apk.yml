@@ -1,0 +1,58 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'NTSC-CAMERA-PORT-ANDROID-1.0.0-UPDATED.zip'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source archive
+        uses: actions/checkout@v4
+
+      - name: Extract Android project
+        run: |
+          test -s NTSC-CAMERA-PORT-ANDROID-1.0.0-UPDATED.zip
+          unzip -q NTSC-CAMERA-PORT-ANDROID-1.0.0-UPDATED.zip -d .build-project
+          test -f .build-project/NTSC-CAMERA-PORT-ANDROID/settings.gradle.kts
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK components
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: gradle --no-daemon --stacktrace -p .build-project/NTSC-CAMERA-PORT-ANDROID :app:assembleDebug
+
+      - name: Verify APK output
+        run: test -s .build-project/NTSC-CAMERA-PORT-ANDROID/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload installable debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ntsc-camera-port-android-1.0.0-debug
+          path: .build-project/NTSC-CAMERA-PORT-ANDROID/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 90
