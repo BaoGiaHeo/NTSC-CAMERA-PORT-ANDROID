@@ -60,7 +60,6 @@ pub extern "system" fn Java_com_ntsc_camera_NativeNtsc_processRgba(
         let edge_wave = value(7, 0.45);
         effect.use_field = UseField::Both;
         effect.random_seed = 0x4E545343;
-        effect.tracking_noise.enabled = flags & TRACKING != 0;
         effect.tracking_noise.enabled = flags & TRACKING != 0 && tracking > 0.0;
         effect.tracking_noise.settings.wave_intensity = tracking * 30.0;
         effect.tracking_noise.settings.snow_intensity = tracking * 0.035;
