@@ -54,7 +54,6 @@ import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.effects.OverlayEffect
 import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Quality
@@ -112,11 +111,10 @@ class MainActivity : ComponentActivity() {
     @Volatile private var osdBatteryPercent = -1
     @Volatile private var outputZoomRatio = 1f
     @Volatile private var ntscRealtimeEnabled = true
-    @Volatile private var ntscRealtimeStrength = 55
+    @Volatile private var ntscRealtimeStrength = 75
     @Volatile private var ntscRealtimeVhsPreset = true
     private val overlayFrameNumber = AtomicLong(0L)
-    private var overlayThread: HandlerThread? = null
-    private var videoOsdEffect: OverlayEffect? = null
+    private var vhsProcessor: VhsSurfaceProcessor? = null
     private val realVhsTypeface: Typeface by lazy {
         try { Typeface.createFromAsset(assets, "fonts/RealVhsFontRegular.ttf") } catch (_: Exception) { Typeface.MONOSPACE }
     }
@@ -484,103 +482,44 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun releaseVideoOsdEffect() {
-        try { videoOsdEffect?.clearOnDrawListener() } catch (_: Throwable) {}
-        try { videoOsdEffect?.close() } catch (_: Throwable) {}
-        videoOsdEffect = null
-        try { overlayThread?.quitSafely() } catch (_: Throwable) {}
-        overlayThread = null
+        try { vhsProcessor?.release() } catch (_: Throwable) {}
+        vhsProcessor = null
     }
 
-    private fun ensureVideoOsdEffect(): OverlayEffect {
-        val thread = HandlerThread("NTSC-Video-OSD").apply { start() }
-        overlayThread = thread
-        val effect = OverlayEffect(
-            CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE,
-            4,
-            Handler(thread.looper)
-        ) { throwable ->
-            notifyJs("onNativeError", "Video OSD effect failed: ${throwable.message ?: "unknown error"}")
-        }
-        effect.setOnDrawListener { frame ->
-            val canvas = frame.overlayCanvas
-            canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-            if (nightVisionEnabled) canvas.drawColor(Color.argb(58, 192, 239, 176), PorterDuff.Mode.SRC)
-            drawRealtimeNtscOverlay(canvas, frame.size.width, frame.size.height)
-            if (outputOsdEnabled) drawVideoOsd(canvas, frame.size.width, frame.size.height)
-            true
-        }
-        videoOsdEffect = effect
-        return effect
+    /** GPU VHS pass (see VhsSurfaceProcessor): applied to the live preview and to the recorded MP4, OSD included. */
+    private fun ensureVideoOsdEffect(): CameraEffect {
+        val processor = VhsSurfaceProcessor(
+            strength = { if (ntscRealtimeEnabled) ntscRealtimeStrength / 100f else 0f },
+            heavy = { ntscRealtimeVhsPreset },
+            night = { nightVisionEnabled },
+            osdKey = { osdKey() },
+            drawOsd = { canvas, w, h -> drawLiveOsd(canvas, w, h) },
+            onError = { t -> notifyJs("onNativeError", "VHS effect failed: ${t.message ?: t.javaClass.simpleName}") }
+        )
+        vhsProcessor = processor
+        return CameraEffect.Builder(CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE)
+            .setSurfaceProcessor(processor.executor, processor) { t ->
+                notifyJs("onNativeError", "VHS effect failed: ${t.message ?: t.javaClass.simpleName}")
+            }
+            .build()
     }
 
-    private fun drawVideoOsd(canvas: Canvas, width: Int, height: Int) {
-        if (width <= 0 || height <= 0) return
-        val now = Date()
-        val typeface = realVhsTypeface
-        val scale = min(width / 640f, height / 480f).coerceAtLeast(0.1f)
-        val textSize = max(12f, 42f * scale)
-        val margin = min(width * 0.095f, height * 0.145f)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            this.textSize = textSize
-            this.typeface = typeface
-            setShadowLayer(1.5f * scale, 1f * scale, 1f * scale, Color.BLACK)
-            style = Paint.Style.FILL
-        }
-        if (outputOsdStyle == 1) {
-            val topY = margin + textSize
-            val cameraWidth = textSize * 1.02f
-            val cameraHeight = textSize * 0.68f
-            val cameraTop = topY - textSize * 0.78f
-            paint.style = Paint.Style.STROKE
-            paint.strokeWidth = max(1f, scale)
-            canvas.drawRoundRect(margin, cameraTop, margin + cameraWidth, cameraTop + cameraHeight, scale, scale, paint)
-            canvas.drawCircle(margin + cameraWidth * 0.52f, cameraTop + cameraHeight * 0.5f, cameraHeight * 0.24f, paint)
+    /** Changes whenever the OSD picture must be redrawn; -1 when OSD is off. */
+    private fun osdKey(): Long {
+        if (!outputOsdEnabled) return -1L
+        val elapsed = if (videoRecording) (SystemClock.elapsedRealtime() - videoRecordingStartedAt) / 1000L else 0L
+        var k = System.currentTimeMillis() / 60000L
+        k = k * 31L + elapsed
+        k = k * 3L + (if (videoRecording) 1L else 0L)
+        k = k * 7L + outputOsdStyle.toLong()
+        k = k * 3L + (if (outputDateEnabled) 1L else 0L)
+        k = k * 101L + (osdBatteryPercent + 1).toLong()
+        return k and Long.MAX_VALUE
+    }
 
-            val batteryLeft = margin + cameraWidth + textSize * 0.35f
-            val batteryWidth = textSize * 1.5f
-            val batteryHeight = textSize * 0.66f
-            canvas.drawRect(batteryLeft, topY - batteryHeight, batteryLeft + batteryWidth, topY, paint)
-            canvas.drawRect(batteryLeft + batteryWidth, topY - batteryHeight * 0.68f, batteryLeft + batteryWidth + textSize * 0.16f, topY - batteryHeight * 0.32f, paint)
-            paint.style = Paint.Style.FILL
-            val level = osdBatteryPercent
-            val fillWidth = if (level in 0..100) batteryWidth * level / 100f else batteryWidth * 0.5f
-            paint.color = Color.WHITE
-            canvas.drawRect(batteryLeft + scale, topY - batteryHeight + scale, batteryLeft + fillWidth, topY - scale, paint)
-            paint.color = Color.rgb(207, 239, 196)
-            paint.textAlign = Paint.Align.LEFT
-            canvas.drawText("TBC", margin, topY + textSize * 1.08f, paint)
-
-            paint.color = Color.WHITE
-            paint.textAlign = Paint.Align.RIGHT
-            canvas.drawText(if (videoRecording) "SP" else "LP", width - margin, topY, paint)
-            val elapsed = if (videoRecording) {
-                ((SystemClock.elapsedRealtime() - videoRecordingStartedAt) / 1000L).coerceAtLeast(0L)
-            } else 0L
-            val hours = elapsed / 3600L
-            val minutes = (elapsed % 3600L) / 60L
-            val seconds = elapsed % 60L
-            canvas.drawText(String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds), width - margin, topY + textSize * 1.05f, paint)
-        } else {
-            paint.textAlign = Paint.Align.LEFT
-            val y = height * 0.31f
-            canvas.drawText("W", margin, y, paint)
-            paint.strokeWidth = max(2f, 3f * scale)
-            val left = margin + textSize
-            val right = width * 0.47f
-            canvas.drawLine(left, y - textSize * 0.35f, right, y - textSize * 0.35f, paint)
-            canvas.drawCircle(left + (right - left) * 0.58f, y - textSize * 0.35f, max(3f, textSize * 0.19f), paint)
-            paint.strokeWidth = 1f
-            canvas.drawText("T", right + textSize * 0.45f, y, paint)
-        }
-        if (outputDateEnabled) {
-            paint.color = Color.WHITE
-            paint.textAlign = Paint.Align.RIGHT
-            val date = SimpleDateFormat("MMM d '’'yy", Locale.US).format(now).uppercase(Locale.US)
-            val time = SimpleDateFormat("a h:mm", Locale.US).format(now).uppercase(Locale.US)
-            canvas.drawText(date, width - margin, height - margin - textSize * 1.2f, paint)
-            canvas.drawText(time, width - margin, height - margin, paint)
-        }
+    private fun drawLiveOsd(canvas: Canvas, width: Int, height: Int) {
+        val elapsed = if (videoRecording) ((SystemClock.elapsedRealtime() - videoRecordingStartedAt) / 1000L).coerceAtLeast(0L) else 0L
+        renderOsd(canvas, width, height, outputOsdStyle, outputDateEnabled, videoRecording, elapsed, Date())
     }
 
     private fun updateOutputOsd(enabled: Boolean, style: Int, includeDate: Boolean) {
@@ -595,54 +534,6 @@ class MainActivity : ComponentActivity() {
         ntscRealtimeVhsPreset = vhsPreset
     }
 
-    private fun drawRealtimeNtscOverlay(canvas: Canvas, width: Int, height: Int) {
-        if (!ntscRealtimeEnabled || width <= 0 || height <= 0) return
-        val intensity = ntscRealtimeStrength.coerceIn(0, 100) / 100f
-        if (intensity <= 0f) return
-
-        val frame = overlayFrameNumber.incrementAndGet()
-        val step = max(3, height / 180)
-        val lineHeight = max(1f, height / 720f)
-        val scanlinePaint = Paint().apply {
-            color = Color.argb((12 + 34 * intensity).toInt(), 0, 0, 0)
-            style = Paint.Style.FILL
-        }
-        var y = 0
-        while (y < height) {
-            canvas.drawRect(0f, y.toFloat(), width.toFloat(), y + lineHeight, scanlinePaint)
-            y += step
-        }
-
-        if (ntscRealtimeVhsPreset) {
-            val bandY = ((frame * 7L) % height).toFloat()
-            val redBand = Paint().apply {
-                color = Color.argb((18 * intensity).toInt(), 255, 72, 104)
-            }
-            val blueBand = Paint().apply {
-                color = Color.argb((16 * intensity).toInt(), 74, 142, 255)
-            }
-            canvas.drawRect(0f, bandY, width.toFloat(), bandY + max(2f, height * 0.004f), redBand)
-            val secondY = (bandY + height * 0.017f) % height
-            canvas.drawRect(0f, secondY, width.toFloat(), secondY + max(2f, height * 0.003f), blueBand)
-        }
-
-        val baseCount = if (ntscRealtimeVhsPreset) 25 else 10
-        val noiseCount = (6 + intensity * baseCount).toInt()
-        val noisePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-        for (i in 0 until noiseCount) {
-            val seed = (frame * 1103515245L + i * 12345L + 0x4E545343L) and Long.MAX_VALUE
-            val x = (seed % width).toFloat()
-            val row = ((seed / width) % height).toFloat()
-            val streak = max(2f, width * (0.004f + (seed % 17L).toFloat() / 6000f))
-            noisePaint.color = when (i % 3) {
-                0 -> Color.argb((intensity * 44).toInt(), 245, 245, 238)
-                1 -> Color.argb((intensity * 23).toInt(), 255, 62, 96)
-                else -> Color.argb((intensity * 21).toInt(), 58, 145, 255)
-            }
-            canvas.drawRect(x, row, min(width.toFloat(), x + streak), row + lineHeight, noisePaint)
-        }
-    }
-
     private fun takePhoto(flags: Int, tapeSpeed: Int, strength: Float, useOsd: Boolean, osdStyle: Int, useDate: Boolean) {
         val capture = imageCapture ?: run { notifyJs("onNativeError", "Camera is not ready"); return }
         val temp = File.createTempFile("ntsc_photo_", ".jpg", cacheDir)
@@ -651,9 +542,11 @@ class MainActivity : ComponentActivity() {
             override fun onImageSaved(output: ImageCapture.OutputFileResults) {
                 cameraExecutor.execute {
                     try {
-                        var bitmap = BitmapFactory.decodeFile(temp.absolutePath) ?: throw IllegalStateException("Photo decode failed")
-                        if (flags != 0) bitmap = applyNtsc(bitmap, flags, tapeSpeed, strength)
+                        val decodeOptions = BitmapFactory.Options().apply { inMutable = true }
+                        var bitmap = BitmapFactory.decodeFile(temp.absolutePath, decodeOptions) ?: throw IllegalStateException("Photo decode failed")
+                        // OSD first, so the NTSC pass smears it like real tape
                         if (useOsd) drawOsd(bitmap, osdStyle, useDate)
+                        if (flags != 0) bitmap = applyNtsc(bitmap, flags, tapeSpeed, strength)
                         val savedUri = savePhoto(bitmap)
                         rememberRecentMedia(savedUri, displayName(savedUri), "image/jpeg", bitmap)
                         bitmap.recycle()
@@ -709,66 +602,166 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun drawOsd(bitmap: Bitmap, style: Int, includeDate: Boolean) {
-        val canvas = Canvas(bitmap)
-        val typeface = realVhsTypeface
-        val scale = min(bitmap.width / 640f, bitmap.height / 480f).coerceAtLeast(0.1f)
-        val textSize = max(12f, 42f * scale)
-        val margin = min(bitmap.width * 0.09f, bitmap.height * 0.15f)
+        renderOsd(Canvas(bitmap), bitmap.width, bitmap.height, style, includeDate, false, 0L, Date())
+    }
+
+    /**
+     * Camcorder OSD, laid out like the reference footage (proportions are fractions of the frame):
+     * tape + battery icon and TBC top-left, tape speed + counter top-right,
+     * date and time bottom-right with the year fixed to '89. Bold white text with a thin black outline.
+     */
+    private fun renderOsd(
+        canvas: Canvas, width: Int, height: Int, style: Int, includeDate: Boolean,
+        recording: Boolean, elapsedSec: Long, now: Date
+    ) {
+        if (width <= 0 || height <= 0) return
+        val h = height.toFloat()
+        val textSize = h * 0.12f
+        val capH = textSize * 0.40f
+        val marginX = min(width * 0.10f, h * 0.14f)
+        val right = width - marginX
+        val outline = max(1f, h * 0.0045f)
+        val boldStroke = textSize * 0.03f
+        val line1 = h * 0.162f
+        val line2 = h * 0.231f
+        val dateY = h * 0.835f
+        val timeY = h * 0.903f
+        val white = Color.WHITE
+        val green = Color.rgb(170, 238, 160)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
+            typeface = realVhsTypeface
             this.textSize = textSize
-            this.typeface = typeface
-            setShadowLayer(max(1f, 1.5f * scale), scale, scale, Color.BLACK)
-            this.style = Paint.Style.FILL
+            letterSpacing = 0.04f
+            strokeJoin = Paint.Join.ROUND
         }
-        val date = SimpleDateFormat("MMM d '’'yy", Locale.US).format(Date()).uppercase(Locale.US)
-        val time = SimpleDateFormat("a h:mm", Locale.US).format(Date()).uppercase(Locale.US)
-        if (style == 1) {
-            val topY = margin + textSize
-            val cameraLeft = margin
-            val cameraTop = topY - textSize * 0.78f
-            val cameraWidth = textSize * 1.02f
-            val cameraHeight = textSize * 0.68f
+
+        fun text(str: String, x: Float, y: Float, align: Paint.Align, fill: Int) {
+            paint.textAlign = align
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = max(1f, scale)
-            canvas.drawRoundRect(cameraLeft, cameraTop, cameraLeft + cameraWidth, cameraTop + cameraHeight, 1f * scale, 1f * scale, paint)
-            canvas.drawCircle(cameraLeft + cameraWidth * 0.52f, cameraTop + cameraHeight * 0.5f, cameraHeight * 0.24f, paint)
-
-            val batteryLeft = cameraLeft + cameraWidth + textSize * 0.35f
-            val batteryWidth = textSize * 1.5f
-            val batteryHeight = textSize * 0.66f
-            canvas.drawRect(batteryLeft, topY - batteryHeight, batteryLeft + batteryWidth, topY, paint)
-            canvas.drawRect(batteryLeft + batteryWidth, topY - batteryHeight * 0.68f, batteryLeft + batteryWidth + textSize * 0.16f, topY - batteryHeight * 0.32f, paint)
-            paint.style = Paint.Style.FILL
-            val batteryLevel = osdBatteryPercent
-            val batteryFill = if (batteryLevel in 0..100) batteryWidth * batteryLevel / 100f else batteryWidth * 0.5f
-            canvas.drawRect(batteryLeft + scale, topY - batteryHeight + scale, batteryLeft + batteryFill, topY - scale, paint)
-
-            paint.color = Color.rgb(207, 239, 196)
-            paint.textAlign = Paint.Align.LEFT
-            canvas.drawText("TBC", margin, topY + textSize * 1.08f, paint)
-
-            paint.color = Color.WHITE
-            paint.textAlign = Paint.Align.RIGHT
-            canvas.drawText("LP", bitmap.width - margin, topY, paint)
-            canvas.drawText("0:00:00", bitmap.width - margin, topY + textSize * 1.08f, paint)
-        } else {
-            paint.textAlign = Paint.Align.LEFT
-            val y = bitmap.height * 0.32f
-            val left = margin + textSize
-            val right = bitmap.width * 0.82f
-            canvas.drawText("W", margin, y, paint)
-            paint.strokeWidth = max(2f, 3f * scale)
-            canvas.drawLine(left, y - textSize * 0.36f, right, y - textSize * 0.36f, paint)
-            canvas.drawCircle(left + (right - left) * 0.58f, y - textSize * 0.36f, max(3f, textSize * 0.19f), paint)
-            paint.strokeWidth = 1f
-            canvas.drawText("T", min(bitmap.width - margin, right + textSize * 0.45f), y, paint)
+            paint.strokeWidth = outline * 2f + boldStroke
+            paint.color = Color.BLACK
+            canvas.drawText(str, x, y, paint)
+            paint.style = Paint.Style.FILL_AND_STROKE
+            paint.strokeWidth = boldStroke
+            paint.color = fill
+            canvas.drawText(str, x, y, paint)
         }
+
+        fun rectShape(l: Float, t: Float, r: Float, b: Float, filled: Boolean, line: Float) {
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = line + outline * 2f
+            paint.color = Color.BLACK
+            canvas.drawRect(l, t, r, b, paint)
+            paint.color = white
+            if (filled) {
+                paint.style = Paint.Style.FILL
+                canvas.drawRect(l, t, r, b, paint)
+            }
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = line
+            canvas.drawRect(l, t, r, b, paint)
+        }
+
+        if (style == 1) {
+            // cassette icon
+            val tapeL = marginX
+            val tapeT = h * 0.123f
+            val tapeW = h * 0.069f
+            val tapeH = h * 0.041f
+            rectShape(tapeL, tapeT, tapeL + tapeW, tapeT + tapeH, true, h * 0.004f)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.BLACK
+            val reel = tapeH * 0.23f
+            canvas.drawCircle(tapeL + tapeW * 0.30f, tapeT + tapeH * 0.52f, reel, paint)
+            canvas.drawCircle(tapeL + tapeW * 0.70f, tapeT + tapeH * 0.52f, reel, paint)
+
+            // battery icon: nub on the left, three segments filled from the right
+            val batL = tapeL + tapeW + h * 0.022f
+            val batT = h * 0.124f
+            val batW = h * 0.086f
+            val batH = h * 0.040f
+            val line = h * 0.005f
+            rectShape(batL - h * 0.009f, batT + batH * 0.30f, batL, batT + batH * 0.70f, true, h * 0.002f)
+            rectShape(batL, batT, batL + batW, batT + batH, false, line)
+            val level = osdBatteryPercent
+            val filled = if (level in 0..100) ((level + 32) / 33).coerceIn(0, 3) else 2
+            val inset = line * 1.7f
+            val gap = h * 0.004f
+            val segW = (batW - inset * 2f - gap * 2f) / 3f
+            paint.style = Paint.Style.FILL
+            paint.color = white
+            for (i in 0 until filled) {
+                val segRight = batL + batW - inset - i * (segW + gap)
+                canvas.drawRect(segRight - segW, batT + inset, segRight, batT + batH - inset, paint)
+            }
+
+            text("TBC", marginX, line2, Paint.Align.LEFT, green)
+            text(if (recording) "SP" else "LP", right, line1, Paint.Align.RIGHT, white)
+            val hours = elapsedSec / 3600L
+            val minutes = (elapsedSec % 3600L) / 60L
+            val seconds = elapsedSec % 60L
+            text(String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds), right, line2, Paint.Align.RIGHT, white)
+        } else {
+            val y = h * 0.31f
+            text("W", marginX, y, Paint.Align.LEFT, white)
+            val left = marginX + textSize * 0.9f
+            val rightEnd = width * 0.47f
+            val lineY = y - capH * 0.5f
+            val cx = left + (rightEnd - left) * 0.58f
+            paint.style = Paint.Style.STROKE
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeWidth = h * 0.010f + outline * 2f
+            paint.color = Color.BLACK
+            canvas.drawLine(left, lineY, rightEnd, lineY, paint)
+            paint.strokeWidth = h * 0.010f
+            paint.color = white
+            canvas.drawLine(left, lineY, rightEnd, lineY, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.BLACK
+            canvas.drawCircle(cx, lineY, h * 0.020f + outline, paint)
+            paint.color = white
+            canvas.drawCircle(cx, lineY, h * 0.020f, paint)
+            paint.strokeCap = Paint.Cap.BUTT
+            text("T", rightEnd + textSize * 0.45f, y, Paint.Align.LEFT, white)
+        }
+
         if (includeDate) {
-            paint.color = Color.WHITE
-            paint.textAlign = Paint.Align.RIGHT
-            canvas.drawText(date, bitmap.width - margin, bitmap.height - margin - textSize * 1.15f, paint)
-            canvas.drawText(time, bitmap.width - margin, bitmap.height - margin, paint)
+            val month = SimpleDateFormat("MMM", Locale.US).format(now).uppercase(Locale.US)
+            val day = SimpleDateFormat("d", Locale.US).format(now).toInt()
+            val hour12 = SimpleDateFormat("h", Locale.US).format(now).toInt()
+            val minute = SimpleDateFormat("mm", Locale.US).format(now)
+            val ampm = SimpleDateFormat("a", Locale.US).format(now).uppercase(Locale.US)
+
+            // "DEC  3 '89": the font has no apostrophe glyph, so the tick is drawn as a slanted bar.
+            val year = "89"
+            paint.textAlign = Paint.Align.LEFT
+            paint.style = Paint.Style.FILL
+            val yearW = paint.measureText(year)
+            val apoW = textSize * 0.22f
+            val spaceW = textSize * 0.26f
+            val yearX = right - yearW
+            text(year, yearX, dateY, Paint.Align.LEFT, white)
+            val apoH = capH * 0.46f
+            val apoTh = textSize * 0.075f
+            val skew = apoH * 0.38f
+            val apoX = yearX - apoW * 0.70f
+            val apoTop = dateY - capH
+            val apo = android.graphics.Path().apply {
+                moveTo(apoX + skew, apoTop)
+                lineTo(apoX + skew + apoTh, apoTop)
+                lineTo(apoX + apoTh, apoTop + apoH)
+                lineTo(apoX, apoTop + apoH)
+                close()
+            }
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = outline * 2f
+            paint.color = Color.BLACK
+            canvas.drawPath(apo, paint)
+            paint.style = Paint.Style.FILL
+            paint.color = white
+            canvas.drawPath(apo, paint)
+            text(String.format(Locale.US, "%s %2d", month, day), yearX - apoW - spaceW, dateY, Paint.Align.RIGHT, white)
+            text(String.format(Locale.US, "%s %2d:%s", ampm, hour12, minute), right, timeY, Paint.Align.RIGHT, white)
         }
     }
 
