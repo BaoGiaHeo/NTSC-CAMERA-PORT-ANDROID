@@ -26,7 +26,7 @@ A landscape-only VHS-style Android camera app prototype using CameraX and the na
 
 ## Known limitations of 1.2.0
 
-The camera preview, photo capture, video capture, audio permission, device camera enumeration, hardware zoom and ultra-wide lens switching are implemented. NTSC processing and OSD are applied to still photos. CameraX video is recorded as MP4 with microphone audio, but this version does **not** yet burn NTSC effects or the OSD overlay into the recorded MP4. Preview OSD is visible on screen, but the video file itself remains the camera's recorded image.
+The camera preview, photo capture, video capture, audio permission, device camera enumeration, hardware zoom and ultra-wide lens switching are implemented. NTSC processing and OSD are applied to still photos. CameraX video is recorded as MP4 with microphone audio. OSD 1 / OSD 2, battery indicator, SP recording timer, date/time and Real VHS font are composited into MP4 frames through CameraX OverlayEffect. The ntsc-rs signal/noise effect is **not yet applied to the recorded MP4 video**; it is currently applied to captured still photos.
 
 Zoom is limited by the camera's reported hardware range even though the UI maximum is 24x. Fisheye requires the Android camera HAL to expose an ultra-wide logical or physical camera ID; the app will not simulate fisheye with a crop if the lens is unavailable.
 
