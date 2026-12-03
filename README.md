@@ -1,12 +1,12 @@
 # NTSC CAMERA PORT ANDROID
 
-**Version:** 1.2.0  
+**Version:** 1.3.0  
 **Author:** baoaka06  
 **Repository:** Public
 
 A landscape-only VHS-style Android camera app prototype using CameraX and the native `ntsc-rs 0.9.7` image-processing core.
 
-## Version 1.2.0
+## Version 1.3.0
 
 - Requests Android Camera permission when opening the app and microphone permission when video recording needs audio.
 - CameraX live preview in the central 4:3 area, with a 16:9 option.
@@ -18,26 +18,27 @@ A landscape-only VHS-style Android camera app prototype using CameraX and the na
 - Flash control enables the actual camera torch where supported and applies a pale-green Night Vision preview tint.
 - NTSC processing through the bundled JNI bridge to `ntsc-rs` 0.9.7 for captured photos.
 - Real VHS Font is packaged in the app and used for OSD.
-- OSD 1 and OSD 2 appear on the live preview and are composited into captured photos.
+- OSD 1 and OSD 2 use larger Real VHS typography and are drawn by CameraX on the live preview and recorded MP4 frames.
+- Realtime VHS pass on preview and MP4: scanlines, chroma streaks and tape noise, with strength and VHS/Clean/Reset controls.
+- Recent-media Album replaces Import and lists the latest 24 photos/videos created by the app, with thumbnails and open-in-app support.
+- Safer camera controls: asynchronous zoom/torch error handling, guarded camera switching, and surfaced errors instead of uncaught WebView bridge calls.
 - Filter strength control with Reset.
 - Settings languages: Vietnamese, English, and Japanese.
 - Author credit in Settings: **baoaka06**.
 - Generated NTSC-themed Android launcher icon.
 
-## Known limitations of 1.2.0
+## Known limitations of 1.3.0
 
-The camera preview, photo capture, video capture, audio permission, device camera enumeration, hardware zoom and ultra-wide lens switching are implemented. NTSC processing and OSD are applied to still photos. CameraX video is recorded as MP4 with microphone audio. OSD 1 / OSD 2, battery indicator, SP recording timer, date/time and Real VHS font are composited into MP4 frames through CameraX OverlayEffect. The ntsc-rs signal/noise effect is **not yet applied to the recorded MP4 video**; it is currently applied to captured still photos.
+The preview and MP4 path now receive a realtime CameraX overlay pass for scanlines, chroma streaks and tape noise, and OSD is composited into the MP4. This visual overlay is a realtime VHS approximation; the full ntsc-rs signal/noise processor is still applied to captured still photos only, not every video pixel. Fisheye still requires the Android camera HAL to expose an actual rear ultra-wide logical or physical camera ID.
 
-Zoom is limited by the camera's reported hardware range even though the UI maximum is 24x. Fisheye requires the Android camera HAL to expose an ultra-wide logical or physical camera ID; the app will not simulate fisheye with a crop if the lens is unavailable.
-
-The app does not request broad storage access. Import uses Android's document picker, and photos/videos are written through MediaStore.
-
+The zoom slider is limited by the camera's reported hardware range and capped at 24x. Some devices expose a lower optical/digital maximum or do not provide an ultra-wide lens. The Album currently lists the recent media created by this app, not every item from the device's entire gallery.
+  
 ## Build APK with GitHub Actions
 
 1. Open the [Actions tab](https://github.com/BaoGiaHeo/NTSC-CAMERA-PORT-ANDROID/actions).
 2. Select **Build Android APK**.
 3. Open the latest successful run.
-4. Download the artifact `ntsc-camera-port-android-1.2.0-debug`.
+4. Download the artifact `ntsc-camera-port-android-1.3.0-debug`.
 5. Extract the ZIP and install `app-debug.apk` on Android. This is a debug APK; Android may ask to allow installation from your browser or file manager.
 
 A push to `main` that changes source, app resources, the build workflow, or encoded app assets starts a new build. The workflow builds the Rust NTSC native library for ARM64, ARMv7 and x86_64 before assembling the APK.
