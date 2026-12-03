@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "com.ntsc.camera"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.ntsc.camera"
