@@ -1,0 +1,10 @@
+# Third-party notices
+
+## ntsc-rs 0.9.7
+This app compiles the image-processing crate from the user-provided ntsc-rs v0.9.7 source archive. The build workflow downloads the matching upstream v0.9.7 source tag from https://github.com/ntsc-rs/ntsc-rs and builds the Rust library for Android ABIs. The upstream project provides the NTSC/VHS signal-processing implementation; this app does not claim authorship of that library. Its upstream license files (MIT, ISC, Apache-2.0) are retained in the build source bundle.
+
+## Real VHS Font
+The Real VHS Font is a user-provided font archive. Its included info.txt declares: "Freeware, Non-Commercial". It is included only in this non-commercial project. The font is not authored by baoaka06.
+
+## CameraX
+AndroidX CameraX libraries are distributed under their respective upstream licences and notices. See https://developer.android.com/jetpack/androidx.
