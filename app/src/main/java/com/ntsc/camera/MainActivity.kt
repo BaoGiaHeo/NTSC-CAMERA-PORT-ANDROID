@@ -712,7 +712,7 @@ class MainActivity : ComponentActivity() {
         val canvas = Canvas(bitmap)
         val typeface = realVhsTypeface
         val scale = min(bitmap.width / 640f, bitmap.height / 480f).coerceAtLeast(0.1f)
-        val textSize = max(8f, 31f * scale)
+        val textSize = max(12f, 42f * scale)
         val margin = min(bitmap.width * 0.09f, bitmap.height * 0.15f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
