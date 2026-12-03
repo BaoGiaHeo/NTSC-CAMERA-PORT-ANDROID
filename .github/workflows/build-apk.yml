@@ -30,7 +30,7 @@ jobs:
         uses: android-actions/setup-android@v4
 
       - name: Install Android SDK and NDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.3.13750724"
 
       - name: Set up Rust toolchain
         uses: actions-rust-lang/setup-rust-toolchain@v1
@@ -91,7 +91,9 @@ jobs:
           cp app/src/main/res/mipmap/ic_launcher.webp app/src/main/res/drawable-nodpi/ic_launcher_foreground.webp
           file app/src/main/assets/fonts/RealVhsFontRegular.ttf
           file app/src/main/res/mipmap/ic_launcher.webp
-          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.3.13750724" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/27.3.13750724" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK=$ANDROID_SDK_ROOT/ndk/27.3.13750724" >> "$GITHUB_ENV"
 
       - name: Fetch the matching ntsc-rs 0.9.7 core source
         run: |
