@@ -499,9 +499,9 @@ class MainActivity : ComponentActivity() {
         if (width <= 0 || height <= 0) return
         val now = Date()
         val typeface = realVhsTypeface
-        val scale = min(width / 640f, height / 480f).coerceAtLeast(0.65f)
-        val textSize = 31f * scale
-        val margin = width * 0.055f
+        val scale = min(width / 640f, height / 480f).coerceAtLeast(0.1f)
+        val textSize = max(8f, 31f * scale)
+        val margin = min(width * 0.09f, height * 0.15f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             this.textSize = textSize
@@ -511,20 +511,27 @@ class MainActivity : ComponentActivity() {
         }
         if (outputOsdStyle == 1) {
             val topY = margin + textSize
-            val batteryWidth = textSize * 1.55f
-            val batteryHeight = textSize * 0.68f
+            val cameraWidth = textSize * 1.02f
+            val cameraHeight = textSize * 0.68f
+            val cameraTop = topY - textSize * 0.78f
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = max(1f, scale)
-            canvas.drawRect(margin, topY - batteryHeight, margin + batteryWidth, topY, paint)
-            canvas.drawRect(margin + batteryWidth, topY - batteryHeight * 0.66f, margin + batteryWidth + textSize * 0.18f, topY - batteryHeight * 0.33f, paint)
+            canvas.drawRoundRect(margin, cameraTop, margin + cameraWidth, cameraTop + cameraHeight, scale, scale, paint)
+            canvas.drawCircle(margin + cameraWidth * 0.52f, cameraTop + cameraHeight * 0.5f, cameraHeight * 0.24f, paint)
+
+            val batteryLeft = margin + cameraWidth + textSize * 0.35f
+            val batteryWidth = textSize * 1.5f
+            val batteryHeight = textSize * 0.66f
+            canvas.drawRect(batteryLeft, topY - batteryHeight, batteryLeft + batteryWidth, topY, paint)
+            canvas.drawRect(batteryLeft + batteryWidth, topY - batteryHeight * 0.68f, batteryLeft + batteryWidth + textSize * 0.16f, topY - batteryHeight * 0.32f, paint)
             paint.style = Paint.Style.FILL
             val level = osdBatteryPercent
-            val fillWidth = if (level in 0..100) batteryWidth * level / 100f else batteryWidth * 0.55f
+            val fillWidth = if (level in 0..100) batteryWidth * level / 100f else batteryWidth * 0.5f
             paint.color = Color.WHITE
-            canvas.drawRect(margin + 1f, topY - batteryHeight + 1f, margin + fillWidth, topY - 1f, paint)
+            canvas.drawRect(batteryLeft + scale, topY - batteryHeight + scale, batteryLeft + fillWidth, topY - scale, paint)
             paint.color = Color.rgb(207, 239, 196)
             paint.textAlign = Paint.Align.LEFT
-            canvas.drawText("TBC", margin, topY + textSize * 1.05f, paint)
+            canvas.drawText("TBC", margin, topY + textSize * 1.08f, paint)
 
             paint.color = Color.WHITE
             paint.textAlign = Paint.Align.RIGHT
@@ -542,12 +549,11 @@ class MainActivity : ComponentActivity() {
             canvas.drawText("W", margin, y, paint)
             paint.strokeWidth = max(2f, 3f * scale)
             val left = margin + textSize
-            val right = margin + textSize * 6.3f
+            val right = width * 0.36f
             canvas.drawLine(left, y - textSize * 0.35f, right, y - textSize * 0.35f, paint)
-            val zoomOffset = ((outputZoomRatio.coerceIn(1f, 24f) - 1f) / 23f)
-            canvas.drawCircle(left + (right - left) * zoomOffset, y - textSize * 0.35f, textSize * 0.19f, paint)
+            canvas.drawCircle(left + (right - left) * 0.58f, y - textSize * 0.35f, max(3f, textSize * 0.19f), paint)
             paint.strokeWidth = 1f
-            canvas.drawText("T", margin + textSize * 6.7f, y, paint)
+            canvas.drawText("T", right + textSize * 0.45f, y, paint)
         }
         if (outputDateEnabled) {
             paint.color = Color.WHITE
