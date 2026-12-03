@@ -528,10 +528,18 @@
     renderStatus();
     toast(enabled ? tr('nightEnabled') : tr('nightDisabled'));
   }
+  function syncNativeOsdSettings() {
+    try {
+      if (window.AndroidCameraBridge && typeof window.AndroidCameraBridge.setOsdSettings === 'function') {
+        window.AndroidCameraBridge.setOsdSettings(state.osdEnabled, state.osd, state.dateEnabled);
+      }
+    } catch (_) {}
+  }
   function setOsd(style) {
     state.osd = style;
     document.querySelectorAll('[data-osd]').forEach(btn => btn.classList.toggle('active', Number(btn.dataset.osd) === style));
     renderStatus();
+    syncNativeOsdSettings();
   }
   function updateBattery(percent) {
     const valid = Number.isFinite(percent) && percent >= 0 && percent <= 100;
@@ -572,8 +580,8 @@
   $('closeConfig').addEventListener('click', () => $('configScrim').classList.remove('open'));
   $('configScrim').addEventListener('click', (event) => { if (event.target === $('configScrim')) $('configScrim').classList.remove('open'); });
   document.querySelectorAll('[data-osd]').forEach(btn => btn.addEventListener('click', () => setOsd(Number(btn.dataset.osd))));
-  $('osdEnabled').addEventListener('change', event => { state.osdEnabled = event.target.checked; renderStatus(); toast(state.osdEnabled ? tr('osdOn') : tr('osdOff')); });
-  $('dateEnabled').addEventListener('change', event => { state.dateEnabled = event.target.checked; renderStatus(); });
+  $('osdEnabled').addEventListener('change', event => { state.osdEnabled = event.target.checked; renderStatus(); syncNativeOsdSettings(); toast(state.osdEnabled ? tr('osdOn') : tr('osdOff')); });
+  $('dateEnabled').addEventListener('change', event => { state.dateEnabled = event.target.checked; renderStatus(); syncNativeOsdSettings(); });
   $('photoMode').addEventListener('click', () => setMode('photo'));
   $('videoMode').addEventListener('click', () => setMode('video'));
   $('shutterButton').addEventListener('click', () => {
@@ -704,7 +712,7 @@
   window.addEventListener('resize', requestPreviewBounds);
   window.addEventListener('orientationchange', () => setTimeout(requestPreviewBounds, 100));
 
-  renderStatus(); readBattery(); requestPreviewBounds(); setInterval(() => { renderStatus(); requestPreviewBounds(); }, 1000);
+  renderStatus(); syncNativeOsdSettings(); readBattery(); requestPreviewBounds(); setInterval(() => { renderStatus(); requestPreviewBounds(); }, 1000);
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape') $('configScrim').classList.remove('open');
     if (event.key === ' ' && $('configScrim').classList.contains('open') === false) {
