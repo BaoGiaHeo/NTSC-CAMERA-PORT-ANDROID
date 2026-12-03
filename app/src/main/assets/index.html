@@ -663,6 +663,10 @@
   $('slidersButton').addEventListener('click', () => $('configScrim').classList.add('open'));
   $('closeConfig').addEventListener('click', () => $('configScrim').classList.remove('open'));
   $('configScrim').addEventListener('click', (event) => { if (event.target === $('configScrim')) $('configScrim').classList.remove('open'); });
+  $('albumButton').addEventListener('click', openAlbum);
+  $('closeAlbum').addEventListener('click', () => $('albumScrim').classList.remove('open'));
+  $('albumScrim').addEventListener('click', event => { if (event.target === $('albumScrim')) $('albumScrim').classList.remove('open'); });
+  $('refreshAlbum').addEventListener('click', refreshAlbum);
   document.querySelectorAll('[data-osd]').forEach(btn => btn.addEventListener('click', () => setOsd(Number(btn.dataset.osd))));
   $('osdEnabled').addEventListener('change', event => { state.osdEnabled = event.target.checked; renderStatus(); syncNativeOsdSettings(); toast(state.osdEnabled ? tr('osdOn') : tr('osdOff')); });
   $('dateEnabled').addEventListener('change', event => { state.dateEnabled = event.target.checked; renderStatus(); syncNativeOsdSettings(); });
@@ -679,12 +683,6 @@
   $('flashButton').addEventListener('click', () => setNightVision(!state.nightVision));
   $('switchButton').addEventListener('click', () => { try { window.AndroidCameraBridge && window.AndroidCameraBridge.switchCamera(); } catch (_) {} });
   $('filterButton').addEventListener('click', () => { $('configScrim').classList.add('open'); toast(tr('filterControls')); });
-  $('importButton').addEventListener('click', () => $('videoPicker').click());
-  $('videoPicker').addEventListener('change', event => {
-    const file = event.target.files && event.target.files[0];
-    if (file) toast(`${tr('importPrefix')}${file.name.slice(0, 28)}`);
-    event.target.value = '';
-  });
   $('zoomRange').addEventListener('input', event => {
     state.zoom = Number(event.target.value); renderStatus();
     try { window.AndroidCameraBridge && window.AndroidCameraBridge.setZoom(state.zoom); } catch (_) {}
@@ -717,20 +715,27 @@
   $('effectStrength').addEventListener('input', event => {
     state.effectStrength = Number(event.target.value);
     $('effectStrengthValue').textContent = String(state.effectStrength);
+    syncRealtimeNtscSettings();
   });
-  $('ntscEnabled').addEventListener('change', event => { state.ntscEnabled = event.target.checked; });
+  $('ntscEnabled').addEventListener('change', event => {
+    state.ntscEnabled = event.target.checked;
+    syncRealtimeNtscSettings();
+  });
   $('presetClean').addEventListener('click', () => {
-    state.ntscEnabled = false; $('ntscEnabled').checked = false;
+    state.ntscEnabled = false; state.ntscVhsPreset = false; $('ntscEnabled').checked = false;
     $('presetClean').classList.add('active'); $('presetVhs').classList.remove('active');
+    syncRealtimeNtscSettings();
   });
   $('presetVhs').addEventListener('click', () => {
-    state.ntscEnabled = true; $('ntscEnabled').checked = true;
+    state.ntscEnabled = true; state.ntscVhsPreset = true; $('ntscEnabled').checked = true;
     $('presetVhs').classList.add('active'); $('presetClean').classList.remove('active');
+    syncRealtimeNtscSettings();
   });
   $('resetEffects').addEventListener('click', () => {
-    state.effectStrength = 55; state.ntscEnabled = true;
+    state.effectStrength = 55; state.ntscEnabled = true; state.ntscVhsPreset = true;
     $('effectStrength').value = '55'; $('effectStrengthValue').textContent = '55'; $('ntscEnabled').checked = true;
     $('presetVhs').classList.add('active'); $('presetClean').classList.remove('active');
+    syncRealtimeNtscSettings();
     toast('EFFECTS RESET');
   });
   $('fisheyeEnabled').addEventListener('change', event => {
