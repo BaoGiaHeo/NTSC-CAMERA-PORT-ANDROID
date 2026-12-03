@@ -96,10 +96,19 @@ jobs:
       - name: Fetch the matching ntsc-rs 0.9.7 core source
         run: |
           set -euo pipefail
-          curl -fL "https://github.com/ntsc-rs/ntsc-rs/archive/refs/tags/v0.9.7.zip" -o "$RUNNER_TEMP/ntsc-rs-v0.9.7.zip"
           mkdir -p "$RUNNER_TEMP/ntsc-rs-release"
-          unzip -q "$RUNNER_TEMP/ntsc-rs-v0.9.7.zip" -d "$RUNNER_TEMP/ntsc-rs-release"
-          RELEASE_DIR="$(find "$RUNNER_TEMP/ntsc-rs-release" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          RELEASE_DIR=""
+          for TAG in v0.9.7 0.9.7; do
+            if curl -fL "https://github.com/ntsc-rs/ntsc-rs/archive/refs/tags/${TAG}.zip" -o "$RUNNER_TEMP/ntsc-rs-${TAG}.zip"; then
+              unzip -q -o "$RUNNER_TEMP/ntsc-rs-${TAG}.zip" -d "$RUNNER_TEMP/ntsc-rs-release"
+              CANDIDATE="$(find "$RUNNER_TEMP/ntsc-rs-release" -path '*/crates/ntscrs/Cargo.toml' -print -quit)"
+              if test -n "$CANDIDATE"; then
+                RELEASE_DIR="${CANDIDATE%/crates/ntscrs/Cargo.toml}"
+                break
+              fi
+            fi
+          done
+          test -n "$RELEASE_DIR"
           test -f "$RELEASE_DIR/crates/ntscrs/Cargo.toml"
           cp -a "$RELEASE_DIR/crates/ntscrs" "$RUNNER_TEMP/ntsc-source/app/src/main/rust/ntscrs"
           cp "$RELEASE_DIR/LICENSE-MIT" "$RUNNER_TEMP/ntsc-source/app/src/main/assets/licenses/ntsc-rs-LICENSE-MIT.txt"
