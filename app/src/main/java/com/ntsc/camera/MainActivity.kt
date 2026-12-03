@@ -910,9 +910,9 @@ class MainActivity : ComponentActivity() {
             paint.color = white
             canvas.drawPath(apostrophe, paint)
 
-            val dateText = String.format(Locale.US, "%s  %2d", month, day)
+            val dateText = String.format(Locale.US, "%s  %d", month, day)
             text(dateText, apostropheLeft - textSize * 0.24f, dateBaseline, Paint.Align.RIGHT)
-            text(String.format(Locale.US, "%s  %2d:%s", ampm, hour12, minute), right, timeBaseline, Paint.Align.RIGHT)
+            text(String.format(Locale.US, "%s  %d:%s", ampm, hour12, minute), right, timeBaseline, Paint.Align.RIGHT)
         }
     }
 
