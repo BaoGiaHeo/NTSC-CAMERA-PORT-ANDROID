@@ -1,42 +1,155 @@
 package com.ntsc.camera
 
+import android.Manifest
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.net.Uri
 import android.os.BatteryManager
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.MediaStore
+import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.core.AspectRatio
+import androidx.camera.core.AspectRatioStrategy
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageCapture
+import androidx.camera.core.ImageCaptureException
+import androidx.camera.core.Preview
+import androidx.camera.core.ResolutionSelector
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.video.FallbackStrategy
+import androidx.camera.video.MediaStoreOutputOptions
+import androidx.camera.video.Quality
+import androidx.camera.video.QualitySelector
+import androidx.camera.video.Recorder
+import androidx.camera.video.VideoCapture
+import androidx.camera.video.VideoRecordEvent
+import androidx.camera.view.PreviewView
+import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
 
 class MainActivity : ComponentActivity() {
-    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+    private lateinit var root: FrameLayout
+    private lateinit var previewView: PreviewView
+    private lateinit var nightTint: View
     private lateinit var webView: WebView
+    private lateinit var cameraManager: CameraManager
+    private lateinit var cameraExecutor: ExecutorService
+    private var cameraProvider: ProcessCameraProvider? = null
+    private var camera: Camera? = null
+    private var imageCapture: ImageCapture? = null
+    private var videoCapture: VideoCapture<Recorder>? = null
+    private var activeRecording: androidx.camera.video.Recording? = null
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
 
-    private val videoPicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+    private var lensFacing = CameraSelector.LENS_FACING_BACK
+    private var fisheyeCandidate: UltraWideCandidate? = null
+    private var fisheyeEnabled = false
+    private var fisheyeEquivalent = 0.5
+    private var maxZoom = 1f
+    private var aspectRatio = AspectRatio.RATIO_4_3
+    private var qualityIndex = 0
+    private var nightVisionEnabled = false
+
+    private data class UltraWideCandidate(val logicalId: String, val physicalId: String?, val equivalent35mm: Double)
+
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants[Manifest.permission.CAMERA] == true) startCameraProvider()
+        else notifyJs("onNativeError", "Camera permission is required to use the camera")
+    }
+    private val audioPermissionLauncher = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        beginRecording(withAudio = granted)
+    }
+    private val videoPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         fileChooserCallback?.onReceiveValue(uri?.let { arrayOf(it) })
         fileChooserCallback = null
+        uri?.let {
+            try { contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } catch (_: Exception) {}
+            notifyJs("onNativeImported", it.lastPathSegment ?: "video selected")
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         hideSystemBars()
+        cameraManager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
+        cameraExecutor = Executors.newSingleThreadExecutor()
+        buildCameraSurface()
+        val needed = mutableListOf(Manifest.permission.CAMERA)
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) needed += Manifest.permission.RECORD_AUDIO
+        if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) startCameraProvider()
+        else permissionLauncher.launch(needed.toTypedArray())
+    }
 
+    private fun buildCameraSurface() {
+        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        previewView = PreviewView(this).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+            visibility = View.GONE
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = 8f * resources.displayMetrics.density
+            }
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, 8f * resources.displayMetrics.density)
+                }
+            }
+        }
+        nightTint = View(this).apply {
+            visibility = View.GONE
+            setBackgroundColor(Color.rgb(198, 239, 181))
+            alpha = 0.22f
+            isClickable = false
+        }
         webView = WebView(this).apply {
-            setBackgroundColor(android.graphics.Color.rgb(5, 5, 5))
-            overScrollMode = WebView.OVER_SCROLL_NEVER
+            setBackgroundColor(Color.TRANSPARENT)
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             settings.apply {
@@ -53,31 +166,30 @@ class MainActivity : ComponentActivity() {
                 allowFileAccessFromFileURLs = false
                 allowUniversalAccessFromFileURLs = false
             }
-            addJavascriptInterface(AndroidCameraBridge(this@MainActivity), "AndroidCameraBridge")
+            addJavascriptInterface(AndroidCameraBridge(), "AndroidCameraBridge")
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowFileChooser(view: WebView?, callback: ValueCallback<Array<Uri>>?, params: FileChooserParams?): Boolean {
+                    this@MainActivity.fileChooserCallback?.onReceiveValue(null)
+                    this@MainActivity.fileChooserCallback = callback
+                    return try { videoPicker.launch(arrayOf("video/*")); true }
+                    catch (_: Exception) { this@MainActivity.fileChooserCallback = null; false }
+                }
+            }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     return request?.url?.scheme != "file" && request?.url?.scheme != "about"
                 }
-            }
-            webChromeClient = object : WebChromeClient() {
-                override fun onShowFileChooser(
-                    view: WebView?,
-                    filePathCallback: ValueCallback<Array<Uri>>?,
-                    fileChooserParams: FileChooserParams?
-                ): Boolean {
-                    this@MainActivity.fileChooserCallback?.onReceiveValue(null)
-                    this@MainActivity.fileChooserCallback = filePathCallback
-                    return try {
-                        videoPicker.launch("video/*")
-                        true
-                    } catch (_: Exception) {
-                        this@MainActivity.fileChooserCallback = null
-                        false
-                    }
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    sendCameraInfo()
+                    view?.evaluateJavascript("window.dispatchEvent(new Event('resize'));", null)
                 }
             }
         }
-        setContentView(webView)
+        root.addView(previewView, FrameLayout.LayoutParams(1, 1))
+        root.addView(nightTint, FrameLayout.LayoutParams(1, 1))
+        root.addView(webView, FrameLayout.LayoutParams(-1, -1))
+        setContentView(root)
         webView.loadUrl("file:///android_asset/index.html")
     }
 
@@ -87,13 +199,385 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
     }
-
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) hideSystemBars()
     }
 
+    private fun discoverCameraIds() {
+        try {
+            val candidates = mutableListOf<UltraWideCandidate>()
+            for (id in cameraManager.cameraIdList) {
+                val chars = cameraManager.getCameraCharacteristics(id)
+                if (chars.get(CameraCharacteristics.LENS_FACING) != CameraCharacteristics.LENS_FACING_BACK) continue
+                val physicalIds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) chars.physicalCameraIds else emptySet()
+                if (physicalIds.isNotEmpty()) {
+                    for (physicalId in physicalIds) {
+                        val physicalChars = cameraManager.getCameraCharacteristics(physicalId)
+                        equivalentFocalLength(physicalChars)?.let { if (it <= 19.0) candidates += UltraWideCandidate(id, physicalId, it) }
+                    }
+                } else {
+                    equivalentFocalLength(chars)?.let { if (it <= 19.0) candidates += UltraWideCandidate(id, null, it) }
+                }
+            }
+            fisheyeCandidate = candidates.minByOrNull { it.equivalent35mm }
+            fisheyeEquivalent = fisheyeCandidate?.equivalent35mm?.let { (it / 24.0).coerceIn(0.45, 0.75) } ?: 0.5
+        } catch (_: Exception) {
+            fisheyeCandidate = null
+        }
+    }
+
+    private fun equivalentFocalLength(chars: CameraCharacteristics): Double? {
+        val focal = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.minOrNull()?.toDouble() ?: return null
+        val sensor = chars.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE) ?: return null
+        val diagonal = hypot(sensor.width.toDouble(), sensor.height.toDouble())
+        if (diagonal <= 0.0) return null
+        return focal * 43.27 / diagonal
+    }
+
+    private fun startCameraProvider() {
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
+        discoverCameraIds()
+        val future = ProcessCameraProvider.getInstance(this)
+        future.addListener({
+            try {
+                cameraProvider = future.get()
+                bindCamera()
+            } catch (error: Exception) {
+                notifyJs("onNativeError", "Camera initialization failed: \${error.message ?: "unknown error"}")
+            }
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun resolutionSelector(): ResolutionSelector {
+        val strategy = if (aspectRatio == AspectRatio.RATIO_16_9)
+            AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY
+        else AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+        return ResolutionSelector.Builder().setAspectRatioStrategy(strategy).build()
+    }
+
+    private fun selectedCameraSelector(): CameraSelector {
+        val id = if (fisheyeEnabled) fisheyeCandidate?.logicalId else null
+        if (id != null) {
+            return CameraSelector.Builder().addCameraFilter { infos ->
+                infos.filter { Camera2CameraInfo.from(it).cameraId == id }
+            }.build()
+        }
+        return if (lensFacing == CameraSelector.LENS_FACING_FRONT) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+    }
+
+    @OptIn(ExperimentalCamera2Interop::class)
+    private fun bindCamera() {
+        val provider = cameraProvider ?: return
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
+        try {
+            provider.unbindAll()
+            val selector = selectedCameraSelector()
+            val physicalId = if (fisheyeEnabled) fisheyeCandidate?.physicalId else null
+            val resolution = resolutionSelector()
+            val previewBuilder = Preview.Builder().setResolutionSelector(resolution)
+            val imageBuilder = ImageCapture.Builder()
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .setResolutionSelector(resolution)
+            val recorder = Recorder.Builder().setQualitySelector(qualitySelector(qualityIndex)).build()
+            val videoBuilder = VideoCapture.Builder(recorder)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !physicalId.isNullOrBlank()) {
+                Camera2Interop.Extender(previewBuilder).setPhysicalCameraId(physicalId)
+                Camera2Interop.Extender(imageBuilder).setPhysicalCameraId(physicalId)
+                Camera2Interop.Extender(videoBuilder).setPhysicalCameraId(physicalId)
+            }
+            val preview = previewBuilder.build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+            imageCapture = imageBuilder.build()
+            videoCapture = videoBuilder.build()
+            camera = provider.bindToLifecycle(this, selector, preview, imageCapture, videoCapture)
+            previewView.visibility = View.VISIBLE
+            camera?.cameraControl?.setZoomRatio(1f)
+            camera?.cameraInfo?.zoomState?.observe(this) { zoom ->
+                if (zoom != null) {
+                    maxZoom = min(24f, max(1f, zoom.maxZoomRatio))
+                    notifyJs("onNativeZoomInfo", "\${maxZoom},\${zoom.zoomRatio}")
+                }
+            }
+            updateNightTint()
+            sendCameraInfo()
+        } catch (error: Exception) {
+            if (fisheyeEnabled) {
+                fisheyeEnabled = false
+                notifyJs("onNativeError", "Ultra-wide lens could not be bound; returning to main camera")
+                bindCamera()
+            } else {
+                previewView.visibility = View.GONE
+                notifyJs("onNativeError", "Camera bind failed: \${error.message ?: "unsupported combination"}")
+            }
+        }
+    }
+
+    private fun qualitySelector(index: Int): QualitySelector {
+        val q = when (index.coerceIn(0, 2)) { 0 -> Quality.SD; 1 -> Quality.HD; else -> Quality.FHD }
+        return QualitySelector.from(q, FallbackStrategy.lowerQualityOrHigherThan(q))
+    }
+
+    private fun sendCameraInfo() {
+        val infos = cameraProvider?.availableCameraInfos.orEmpty()
+        val rear = infos.count { it.lensFacing == CameraSelector.LENS_FACING_BACK }
+        val front = infos.count { it.lensFacing == CameraSelector.LENS_FACING_FRONT }
+        val available = fisheyeCandidate != null
+        notifyJs("onNativeCameraInfo", "\${rear},\${front},\${available},\${String.format(Locale.US, "%.2f", fisheyeEquivalent)}")
+        notifyJs("onNativeFisheyeChanged", "\${fisheyeEnabled},\${String.format(Locale.US, "%.2f", fisheyeEquivalent)}")
+    }
+
+    private fun notifyJs(function: String, value: String) {
+        if (!::webView.isInitialized) return
+        val safe = value.replace("\\\\", "\\\\\\\\").replace("'", "\\\\'").replace("\\n", " ")
+        runOnUiThread { webView.evaluateJavascript("window.$function && window.$function('$safe');", null) }
+    }
+
+    private fun updatePreviewBounds(x: Float, y: Float, width: Float, height: Float) {
+        val density = resources.displayMetrics.density
+        val w = max(1, (width * density).toInt())
+        val h = max(1, (height * density).toInt())
+        val left = (x * density).toInt()
+        val top = (y * density).toInt()
+        previewView.layoutParams = FrameLayout.LayoutParams(w, h).also { it.leftMargin = left; it.topMargin = top }
+        nightTint.layoutParams = FrameLayout.LayoutParams(w, h).also { it.leftMargin = left; it.topMargin = top }
+    }
+
+    private fun setZoom(value: Float) {
+        val actual = value.coerceIn(1f, if (fisheyeEnabled) 1f else maxZoom)
+        camera?.cameraControl?.setZoomRatio(actual)
+    }
+
+    private fun switchCamera() {
+        if (fisheyeEnabled) fisheyeEnabled = false
+        lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
+        bindCamera()
+        notifyJs("onNativeCameraSwitched", if (lensFacing == CameraSelector.LENS_FACING_FRONT) "front" else "back")
+    }
+
+    private fun setFisheye(enabled: Boolean): Boolean {
+        if (enabled && (fisheyeCandidate == null || lensFacing != CameraSelector.LENS_FACING_BACK)) return false
+        fisheyeEnabled = enabled
+        bindCamera()
+        return true
+    }
+
+    private fun setNightVision(enabled: Boolean) {
+        nightVisionEnabled = enabled
+        if (camera?.cameraInfo?.hasFlashUnit() == true) camera?.cameraControl?.enableTorch(enabled)
+        updateNightTint()
+    }
+    private fun updateNightTint() { nightTint.visibility = if (nightVisionEnabled) View.VISIBLE else View.GONE }
+
+    private fun setAspect(ratio: String) {
+        aspectRatio = if (ratio == "16:9") AspectRatio.RATIO_16_9 else AspectRatio.RATIO_4_3
+        bindCamera()
+    }
+    private fun setQuality(index: Int) {
+        qualityIndex = index.coerceIn(0, 2)
+        if (activeRecording == null) bindCamera()
+    }
+
+    private fun takePhoto(flags: Int, tapeSpeed: Int, strength: Float, useOsd: Boolean, osdStyle: Int, useDate: Boolean) {
+        val capture = imageCapture ?: run { notifyJs("onNativeError", "Camera is not ready"); return }
+        val temp = File.createTempFile("ntsc_photo_", ".jpg", cacheDir)
+        val options = ImageCapture.OutputFileOptions.Builder(temp).build()
+        capture.takePicture(options, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
+            override fun onImageSaved(output: ImageCapture.OutputFileResults) {
+                cameraExecutor.execute {
+                    try {
+                        var bitmap = BitmapFactory.decodeFile(temp.absolutePath) ?: throw IllegalStateException("Photo decode failed")
+                        if (flags != 0) bitmap = applyNtsc(bitmap, flags, tapeSpeed, strength)
+                        if (useOsd) drawOsd(bitmap, osdStyle, useDate)
+                        savePhoto(bitmap)
+                        bitmap.recycle()
+                        temp.delete()
+                        notifyJs("onNativePhotoSaved", "saved")
+                    } catch (error: Exception) {
+                        temp.delete()
+                        notifyJs("onNativeError", "Photo processing failed: \${error.message ?: "unknown error"}")
+                    }
+                }
+            }
+            override fun onError(exception: ImageCaptureException) {
+                temp.delete()
+                notifyJs("onNativeError", "Photo capture failed: \${exception.message ?: "unknown error"}")
+            }
+        })
+    }
+
+    private fun applyNtsc(original: Bitmap, flags: Int, tapeSpeed: Int, strength: Float): Bitmap {
+        val scaled = if (original.width > 1920) {
+            Bitmap.createScaledBitmap(original, 1920, (original.height * 1920f / original.width).toInt(), true)
+        } else original
+        val pixels = IntArray(scaled.width * scaled.height)
+        scaled.getPixels(pixels, 0, scaled.width, 0, 0, scaled.width, scaled.height)
+        val rgba = ByteArray(pixels.size * 4)
+        var p = 0
+        for (color in pixels) {
+            rgba[p++] = Color.red(color).toByte()
+            rgba[p++] = Color.green(color).toByte()
+            rgba[p++] = Color.blue(color).toByte()
+            rgba[p++] = 0xFF.toByte()
+        }
+        val processed = NativeNtsc.processRgba(rgba, scaled.width, scaled.height, 0, flags, tapeSpeed, strength)
+        val outputPixels = IntArray(pixels.size)
+        p = 0
+        for (i in outputPixels.indices) {
+            val r = processed[p++].toInt() and 0xFF
+            val g = processed[p++].toInt() and 0xFF
+            val b = processed[p++].toInt() and 0xFF
+            p++
+            outputPixels[i] = Color.rgb(r, g, b)
+        }
+        val filtered = Bitmap.createBitmap(outputPixels, scaled.width, scaled.height, Bitmap.Config.ARGB_8888)
+        if (scaled !== original) {
+            val full = Bitmap.createScaledBitmap(filtered, original.width, original.height, true)
+            filtered.recycle()
+            scaled.recycle()
+            return full
+        }
+        return filtered
+    }
+
+    private fun drawOsd(bitmap: Bitmap, style: Int, includeDate: Boolean) {
+        val canvas = Canvas(bitmap)
+        val typeface = try { Typeface.createFromAsset(assets, "fonts/RealVhsFontRegular.ttf") } catch (_: Exception) { Typeface.MONOSPACE }
+        val scale = bitmap.width / 640f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 19f * scale
+            this.typeface = typeface
+            setShadowLayer(1.5f * scale, 1f * scale, 1f * scale, Color.BLACK)
+        }
+        val margin = 28f * scale
+        val date = SimpleDateFormat("MMM d '’'yy", Locale.US).format(Date()).uppercase(Locale.US)
+        val time = SimpleDateFormat("a h:mm", Locale.US).format(Date()).uppercase(Locale.US)
+        if (style == 1) {
+            paint.textAlign = Paint.Align.LEFT
+            canvas.drawText("▣ ▰", margin, margin + paint.textSize, paint)
+            paint.color = Color.rgb(207, 239, 196)
+            canvas.drawText("TBC", margin, margin + paint.textSize * 2.05f, paint)
+            paint.color = Color.WHITE
+            paint.textAlign = Paint.Align.RIGHT
+            canvas.drawText("LP", bitmap.width - margin, margin + paint.textSize, paint)
+            canvas.drawText("0:00:00", bitmap.width - margin, margin + paint.textSize * 2.05f, paint)
+        } else {
+            paint.textAlign = Paint.Align.LEFT
+            val y = bitmap.height * 0.31f
+            canvas.drawText("W", margin, y, paint)
+            paint.strokeWidth = 3f * scale
+            canvas.drawLine(margin + paint.textSize, y - paint.textSize * .35f, margin + paint.textSize * 6.3f, y - paint.textSize * .35f, paint)
+            canvas.drawText("T", margin + paint.textSize * 6.7f, y, paint)
+        }
+        if (includeDate) {
+            paint.textAlign = Paint.Align.RIGHT
+            paint.color = Color.WHITE
+            canvas.drawText(date, bitmap.width - margin, bitmap.height - margin - paint.textSize * 1.2f, paint)
+            canvas.drawText(time, bitmap.width - margin, bitmap.height - margin, paint)
+        }
+    }
+
+    private fun savePhoto(bitmap: Bitmap) {
+        val name = "NTSC_\${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.jpg"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, name)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/NTSC Camera")
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: throw IllegalStateException("Could not create photo in MediaStore")
+            contentResolver.openOutputStream(uri)?.use { bitmap.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+                ?: throw IllegalStateException("Could not open image destination")
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            contentResolver.update(uri, values, null, null)
+        } else {
+            val directory = getExternalFilesDir(Environment.DIRECTORY_PICTURES) ?: cacheDir
+            File(directory, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 94, it) }
+        }
+    }
+
+    private fun startVideo(index: Int) {
+        if (activeRecording != null) return
+        qualityIndex = index.coerceIn(0, 2)
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        else beginRecording(withAudio = true)
+    }
+
+    private fun beginRecording(withAudio: Boolean) {
+        val capture = videoCapture ?: run { notifyJs("onNativeError", "Video recorder is not ready"); return }
+        try {
+            val name = "NTSC_\${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.mp4"
+            val values = ContentValues().apply {
+                put(MediaStore.Video.Media.DISPLAY_NAME, name)
+                put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) put(MediaStore.Video.Media.RELATIVE_PATH, "Movies/NTSC Camera")
+            }
+            val output = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+                .setContentValues(values).build()
+            var pending = capture.output.prepareRecording(this, output)
+            if (withAudio && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+                pending = pending.withAudioEnabled()
+            activeRecording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
+                when (event) {
+                    is VideoRecordEvent.Start -> notifyJs("onNativeRecordingStarted", if (withAudio) "audio" else "silent")
+                    is VideoRecordEvent.Finalize -> {
+                        activeRecording = null
+                        if (event.hasError()) notifyJs("onNativeError", "Video recording failed: \${event.error}")
+                        else notifyJs("onNativeRecordingFinished", "saved")
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            notifyJs("onNativeError", "Could not start video: \${error.message ?: "unknown error"}")
+        }
+    }
+
+    private fun stopVideo() { activeRecording?.stop() }
+
+    private fun batteryPercent(): Int {
+        return try {
+            val manager = getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+            val property = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+            if (property in 0..100) property else {
+                @Suppress("DEPRECATION")
+                val intent = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+                val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+                if (level >= 0 && scale > 0) ((level * 100f) / scale).toInt() else -1
+            }
+        } catch (_: Exception) { -1 }
+    }
+
+    inner class AndroidCameraBridge {
+        @JavascriptInterface fun getBatteryPercent(): Int = batteryPercent()
+        @JavascriptInterface fun setPreviewBounds(x: Float, y: Float, width: Float, height: Float) {
+            runOnUiThread { updatePreviewBounds(x, y, width, height) }
+        }
+        @JavascriptInterface fun setZoom(value: Float) { runOnUiThread { setZoom(value) } }
+        @JavascriptInterface fun switchCamera() { runOnUiThread { switchCamera() } }
+        @JavascriptInterface fun setNightVision(enabled: Boolean) { runOnUiThread { setNightVision(enabled) } }
+        @JavascriptInterface fun setFisheye(enabled: Boolean): Boolean {
+            if (enabled && (fisheyeCandidate == null || lensFacing != CameraSelector.LENS_FACING_BACK)) return false
+            runOnUiThread { setFisheye(enabled) }
+            return true
+        }
+        @JavascriptInterface fun setAspectRatio(ratio: String) { runOnUiThread { setAspect(ratio) } }
+        @JavascriptInterface fun setVideoQuality(index: Int) { runOnUiThread { setQuality(index) } }
+        @JavascriptInterface fun takePhoto(flags: Int, tapeSpeed: Int, strength: Float, useOsd: Boolean, osdStyle: Int, useDate: Boolean) {
+            runOnUiThread { takePhoto(flags, tapeSpeed, strength, useOsd, osdStyle, useDate) }
+        }
+        @JavascriptInterface fun startRecording(index: Int) { runOnUiThread { startVideo(index) } }
+        @JavascriptInterface fun stopRecording() { runOnUiThread { stopVideo() } }
+    }
+
     override fun onDestroy() {
+        activeRecording?.stop()
+        cameraProvider?.unbindAll()
+        cameraExecutor.shutdown()
         if (::webView.isInitialized) {
             webView.removeJavascriptInterface("AndroidCameraBridge")
             webView.stopLoading()
@@ -101,24 +585,5 @@ class MainActivity : ComponentActivity() {
             webView.destroy()
         }
         super.onDestroy()
-    }
-
-    class AndroidCameraBridge(private val context: Context) {
-        @JavascriptInterface
-        fun getBatteryPercent(): Int {
-            return try {
-                val manager = context.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
-                val property = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-                if (property in 0..100) return property
-
-                @Suppress("DEPRECATION")
-                val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-                val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-                if (level >= 0 && scale > 0) ((level * 100f) / scale).toInt() else -1
-            } catch (_: Exception) {
-                -1
-            }
-        }
     }
 }
