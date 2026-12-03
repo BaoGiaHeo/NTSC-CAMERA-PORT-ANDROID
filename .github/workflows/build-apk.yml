@@ -78,15 +78,19 @@ jobs:
           fetch_file "app/src/main/rust/Cargo.toml"
           fetch_file "app/src/main/rust/bridge/Cargo.toml"
           fetch_file "app/src/main/rust/bridge/src/lib.rs"
-          fetch_file ".github/assets/RealVhsFontRegular.ttf.b64"
-          fetch_file ".github/assets/ic_launcher.webp.b64"
-          fetch_file ".github/assets/ic_launcher_foreground.webp.b64"
+          fetch_file ".github/assets/font-00.b64"
+          fetch_file ".github/assets/font-01.b64"
+          fetch_file ".github/assets/font-02.b64"
+          fetch_file ".github/assets/font-03.b64"
+          fetch_file ".github/assets/icon-00.b64"
+          fetch_file ".github/assets/icon-01.b64"
 
           mkdir -p app/src/main/assets/fonts app/src/main/assets/licenses app/src/main/res/mipmap app/src/main/res/drawable-nodpi
-          base64 --decode .github/assets/RealVhsFontRegular.ttf.b64 > app/src/main/assets/fonts/RealVhsFontRegular.ttf
-          base64 --decode .github/assets/ic_launcher.webp.b64 > app/src/main/res/mipmap/ic_launcher.webp
-          base64 --decode .github/assets/ic_launcher_foreground.webp.b64 > app/src/main/res/drawable-nodpi/ic_launcher_foreground.webp
-
+          cat .github/assets/font-00.b64 .github/assets/font-01.b64 .github/assets/font-02.b64 .github/assets/font-03.b64 | tr -d '\n' | base64 --decode > app/src/main/assets/fonts/RealVhsFontRegular.ttf
+          cat .github/assets/icon-00.b64 .github/assets/icon-01.b64 | tr -d '\n' | base64 --decode > app/src/main/res/mipmap/ic_launcher.webp
+          cp app/src/main/res/mipmap/ic_launcher.webp app/src/main/res/drawable-nodpi/ic_launcher_foreground.webp
+          file app/src/main/assets/fonts/RealVhsFontRegular.ttf
+          file app/src/main/res/mipmap/ic_launcher.webp
           echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
 
       - name: Fetch the matching ntsc-rs 0.9.7 core source
@@ -108,6 +112,7 @@ jobs:
           cd "$RUNNER_TEMP/ntsc-source/app/src/main/rust/bridge"
           cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -p 26 \
             -o "$RUNNER_TEMP/ntsc-source/app/src/main/jniLibs" build --release
+          find "$RUNNER_TEMP/ntsc-source/app/src/main/jniLibs" -name 'libntsc_android.so' -print -exec test -s {} \;
 
       - name: Build Android APK
         run: |
