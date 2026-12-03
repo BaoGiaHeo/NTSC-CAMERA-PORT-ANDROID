@@ -486,11 +486,12 @@ class MainActivity : ComponentActivity() {
         if (fisheyeEnabled) fisheyeEnabled = false
         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
         bindCamera()
-        if (camera == null) {
+        val requiredUseCaseReady = if (capturePhotoMode) imageCapture != null else videoCapture != null
+        if (camera == null || !requiredUseCaseReady) {
             lensFacing = previous
             fisheyeEnabled = previousFisheye
             bindCamera()
-            notifyJs("onNativeError", "Camera switch failed; previous camera restored")
+            notifyJs("onNativeError", "Camera switch failed; previous working camera restored")
             return
         }
         notifyJs("onNativeCameraSwitched", if (lensFacing == CameraSelector.LENS_FACING_FRONT) "front" else "back")
