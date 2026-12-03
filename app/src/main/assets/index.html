@@ -239,9 +239,9 @@
       </button>
     </div>
     <div class="rail-group">
-      <div class="eyebrow" data-i18n="import">IMPORT</div>
-      <button class="bevel-button" id="importButton" aria-label="Nhập video" data-i18n-aria="importVideo">
-        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="4" width="14" height="14" rx="2"/><path d="m10 8 4 3-4 3V8Z" fill="#f8f8f4" stroke="none"/><path d="M7 20h12a2 2 0 0 0 2-2V8" opacity=".7"/></svg>
+      <div class="eyebrow" data-i18n="album">ALBUM</div>
+      <button class="bevel-button" id="albumButton" aria-label="Mở album ảnh và video" data-i18n-aria="openAlbum">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/><circle cx="8" cy="10" r="1.5"/><path d="m5 16 4-4 3 3 2-2 3 3"/></svg>
       </button>
     </div>
     <div class="zoom-capsule" aria-label="Zoom T đến W">
@@ -254,12 +254,7 @@
 
   <section class="preview-zone" aria-label="Vùng camera preview để trống" data-i18n-aria="preview">
     <div class="preview-shell"><div id="preview" aria-label="Camera preview 4:3">
-      <div class="live-osd" id="liveOsd">
-        <div class="osd-tl" id="liveOsdFull"><span>▣</span><span class="live-battery"><i class="live-battery-fill" id="liveBatteryFill"></i></span><br><span class="tbc">TBC</span></div>
-        <div class="osd-tr" id="liveTapeBlock"><span id="liveTape">LP</span><br><span id="liveTimer">0:00:00</span></div>
-        <div class="live-zoom" id="liveZoomBar" hidden><span>W</span><i class="zoom-line"></i><span>T</span></div>
-        <div class="osd-br" id="liveDateBlock"><span id="liveDate">DEC 3 ’26</span><br><span id="liveTime">PM 2:59</span></div>
-      </div>
+
     </div></div>
   </section>
 
@@ -316,7 +311,7 @@
   </aside>
 </main>
 
-<input class="file-input" id="videoPicker" type="file" accept="video/*">
+
 
 <div class="scrim" id="configScrim" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
   <section class="dialog">
@@ -351,6 +346,19 @@
     </div>
     <p class="fine-print" data-i18n="scopeNote">Preview lấy hình từ CameraX. NTSC xử lý ảnh chụp; OSD được ghép vào ảnh. Video MP4 hiện ghi trực tiếp từ CameraX, chưa burn OSD/NTSC vào video.</p>
     <p class="fine-print" data-i18n="licenseNote">Chỉ sử dụng cá nhân, phi thương mại. Không được bán ứng dụng, sử dụng ứng dụng cho mục đích thương mại, phát hành lại như sản phẩm của riêng bạn hoặc xóa ghi công tác giả.</p>
+  </section>
+</div>
+<div class="scrim album-scrim" id="albumScrim" role="dialog" aria-modal="true" aria-labelledby="albumTitle">
+  <section class="dialog album-dialog">
+    <header class="dialog-head">
+      <div class="dialog-title" id="albumTitle" data-i18n="album">ALBUM</div>
+      <button class="close-button" id="closeAlbum" aria-label="Đóng" data-i18n-aria="close">×</button>
+    </header>
+    <div class="album-toolbar">
+      <span class="fine-print" data-i18n="albumHelp">Ảnh và video mới chụp/quay bằng NTSC Camera</span>
+      <button class="option" id="refreshAlbum" data-i18n="refresh">LÀM MỚI</button>
+    </div>
+    <div class="album-grid" id="albumGrid"></div>
   </section>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
