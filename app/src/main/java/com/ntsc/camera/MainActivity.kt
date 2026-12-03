@@ -288,9 +288,11 @@ class MainActivity : ComponentActivity() {
                 Camera2Interop.Extender(videoBuilder).setPhysicalCameraId(physicalId)
             }
             val preview = previewBuilder.build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-            imageCapture = imageBuilder.build()
-            videoCapture = videoBuilder.build()
-            camera = provider.bindToLifecycle(this, selector, preview, imageCapture, videoCapture)
+            val stillUseCase = imageBuilder.build()
+            val videoUseCase = videoBuilder.build()
+            imageCapture = stillUseCase
+            videoCapture = videoUseCase
+            camera = provider.bindToLifecycle(this, selector, preview, stillUseCase, videoUseCase)
             previewView.visibility = View.VISIBLE
             camera?.cameraControl?.setZoomRatio(1f)
             camera?.cameraInfo?.zoomState?.observe(this) { zoom ->
