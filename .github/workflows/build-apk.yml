@@ -9,15 +9,16 @@ on:
       - '*.gradle.kts'
       - 'gradle.properties'
       - '.github/workflows/build-apk.yml'
+      - '.github/assets/**'
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Build debug APK
+    name: Build Android APK 1.2.0
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Set up Java 17
         uses: actions/setup-java@v5
@@ -28,23 +29,28 @@ jobs:
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK components
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK and NDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
 
-      - name: Set up Gradle 8.9
-        uses: gradle/actions/setup-gradle@v4
+      - name: Set up Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          gradle-version: '8.9'
+          toolchain: stable
+          target: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
 
-      - name: Download source files from this commit
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Download app source from triggering commit
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           SOURCE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/ntsc-source"
-          cd "$RUNNER_TEMP/ntsc-source"
+          APP_DIR="$RUNNER_TEMP/ntsc-source"
+          mkdir -p "$APP_DIR"
+          cd "$APP_DIR"
 
           fetch_file() {
             local path="$1"
@@ -63,10 +69,47 @@ jobs:
           fetch_file "app/proguard-rules.pro"
           fetch_file "app/src/main/AndroidManifest.xml"
           fetch_file "app/src/main/assets/index.html"
+          fetch_file "app/src/main/assets/fonts/REAL-VHS-FONT-LICENSE.txt"
           fetch_file "app/src/main/java/com/ntsc/camera/MainActivity.kt"
+          fetch_file "app/src/main/java/com/ntsc/camera/NativeNtsc.java"
           fetch_file "app/src/main/res/values/styles.xml"
+          fetch_file "app/src/main/res/values/colors.xml"
+          fetch_file "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"
+          fetch_file "app/src/main/rust/Cargo.toml"
+          fetch_file "app/src/main/rust/bridge/Cargo.toml"
+          fetch_file "app/src/main/rust/bridge/src/lib.rs"
+          fetch_file ".github/assets/RealVhsFontRegular.ttf.b64"
+          fetch_file ".github/assets/ic_launcher.webp.b64"
+          fetch_file ".github/assets/ic_launcher_foreground.webp.b64"
 
-      - name: Build debug APK
+          mkdir -p app/src/main/assets/fonts app/src/main/assets/licenses app/src/main/res/mipmap app/src/main/res/drawable-nodpi
+          base64 --decode .github/assets/RealVhsFontRegular.ttf.b64 > app/src/main/assets/fonts/RealVhsFontRegular.ttf
+          base64 --decode .github/assets/ic_launcher.webp.b64 > app/src/main/res/mipmap/ic_launcher.webp
+          base64 --decode .github/assets/ic_launcher_foreground.webp.b64 > app/src/main/res/drawable-nodpi/ic_launcher_foreground.webp
+
+          echo "ANDROID_NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+
+      - name: Fetch the matching ntsc-rs 0.9.7 core source
+        run: |
+          set -euo pipefail
+          curl -fL "https://github.com/ntsc-rs/ntsc-rs/archive/refs/tags/v0.9.7.zip" -o "$RUNNER_TEMP/ntsc-rs-v0.9.7.zip"
+          mkdir -p "$RUNNER_TEMP/ntsc-rs-release"
+          unzip -q "$RUNNER_TEMP/ntsc-rs-v0.9.7.zip" -d "$RUNNER_TEMP/ntsc-rs-release"
+          RELEASE_DIR="$(find "$RUNNER_TEMP/ntsc-rs-release" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          test -f "$RELEASE_DIR/crates/ntscrs/Cargo.toml"
+          cp -a "$RELEASE_DIR/crates/ntscrs" "$RUNNER_TEMP/ntsc-source/app/src/main/rust/ntscrs"
+          cp "$RELEASE_DIR/LICENSE-MIT" "$RUNNER_TEMP/ntsc-source/app/src/main/assets/licenses/ntsc-rs-LICENSE-MIT.txt"
+          cp "$RELEASE_DIR/LICENSE-ISC" "$RUNNER_TEMP/ntsc-source/app/src/main/assets/licenses/ntsc-rs-LICENSE-ISC.txt"
+          cp "$RELEASE_DIR/LICENSE-APACHE-2.0" "$RUNNER_TEMP/ntsc-source/app/src/main/assets/licenses/ntsc-rs-LICENSE-APACHE-2.0.txt"
+
+      - name: Build native NTSC engine for Android ABIs
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/ntsc-source/app/src/main/rust/bridge"
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 -p 26 \
+            -o "$RUNNER_TEMP/ntsc-source/app/src/main/jniLibs" build --release
+
+      - name: Build Android APK
         run: |
           cd "$RUNNER_TEMP/ntsc-source"
           gradle --no-daemon --stacktrace :app:assembleDebug
@@ -77,7 +120,7 @@ jobs:
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ntsc-camera-port-android-1.0.0-debug
+          name: ntsc-camera-port-android-1.2.0-debug
           path: ${{ runner.temp }}/ntsc-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 90
