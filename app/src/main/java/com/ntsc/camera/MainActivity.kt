@@ -621,6 +621,8 @@ class MainActivity : ComponentActivity() {
         k = k * 7L + outputOsdStyle.toLong()
         k = k * 3L + (if (outputDateEnabled) 1L else 0L)
         k = k * 101L + (osdBatteryPercent + 1).toLong()
+        k = k * 31L + (if (zoomBarVisible) 1L else 0L)
+        k = k * 101L + (outputZoomRatio * 100f).toInt().toLong()
         return k and Long.MAX_VALUE
     }
 
@@ -658,9 +660,10 @@ class MainActivity : ComponentActivity() {
                     try {
                         val decodeOptions = BitmapFactory.Options().apply { inMutable = true }
                         var bitmap = BitmapFactory.decodeFile(temp.absolutePath, decodeOptions) ?: throw IllegalStateException("Photo decode failed")
-                        // OSD first, so the NTSC pass smears it like real tape
+                        if (nightVisionEnabled) applyNightVision(bitmap)
+                        // OSD first, so the NTSC pass smears it like real tape.
                         if (useOsd) drawOsd(bitmap, osdStyle, useDate)
-                        if (flags != 0) bitmap = applyNtsc(bitmap, flags, tapeSpeed, strength)
+                        if (flags != 0) bitmap = applyNtsc(bitmap, flags, tapeSpeed, strength, ntscRealtimeTuning)
                         val savedUri = savePhoto(bitmap)
                         rememberRecentMedia(savedUri, displayName(savedUri), "image/jpeg", bitmap)
                         bitmap.recycle()
@@ -679,7 +682,19 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    private fun applyNtsc(original: Bitmap, flags: Int, tapeSpeed: Int, strength: Float): Bitmap {
+    private fun applyNightVision(bitmap: Bitmap) {
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        for (i in pixels.indices) {
+            val c = pixels[i]
+            val y = (Color.red(c) * 0.299f + Color.green(c) * 0.587f + Color.blue(c) * 0.114f)
+            val green = (y * 1.18f).toInt().coerceIn(0, 255)
+            pixels[i] = Color.rgb((green * 0.35f).toInt().coerceIn(0, 255), green, (green * 0.28f).toInt().coerceIn(0, 255))
+        }
+        bitmap.setPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+    }
+
+    private fun applyNtsc(original: Bitmap, flags: Int, tapeSpeed: Int, strength: Float, tuning: FloatArray): Bitmap {
         val scaled = if (original.width > 1920) {
             Bitmap.createScaledBitmap(original, 1920, (original.height * 1920f / original.width).toInt(), true)
         } else original
@@ -693,7 +708,7 @@ class MainActivity : ComponentActivity() {
             rgba[p++] = Color.blue(color).toByte()
             rgba[p++] = 0xFF.toByte()
         }
-        val processed = NativeNtsc.processRgba(rgba, scaled.width, scaled.height, 0, flags, tapeSpeed, strength)
+        val processed = NativeNtsc.processRgba(rgba, scaled.width, scaled.height, 0, flags, tapeSpeed, strength, tuning)
             ?: throw IllegalStateException("NTSC engine returned no frame")
         if (processed.size != rgba.size) throw IllegalStateException("NTSC engine returned an incomplete frame")
         val outputPixels = IntArray(pixels.size)
@@ -729,114 +744,120 @@ class MainActivity : ComponentActivity() {
         recording: Boolean, elapsedSec: Long, now: Date
     ) {
         if (width <= 0 || height <= 0) return
+        val w = width.toFloat()
         val h = height.toFloat()
-        val textSize = h * 0.12f
-        val capH = textSize * 0.40f
-        val marginX = min(width * 0.10f, h * 0.14f)
-        val right = width - marginX
-        val outline = max(1f, h * 0.0045f)
-        val boldStroke = textSize * 0.03f
-        val line1 = h * 0.162f
-        val line2 = h * 0.231f
-        val dateY = h * 0.835f
-        val timeY = h * 0.903f
+        val left = w * 0.103f
+        val right = w * 0.897f
+        val textSize = h * 0.076f
+        val capHeight = textSize * 0.68f
+        val outline = max(0.6f, h * 0.0013f)
+        val boldStroke = max(0.3f, h * 0.0008f)
         val white = Color.WHITE
-        val green = Color.rgb(170, 238, 160)
+        val green = Color.rgb(143, 232, 143)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = realVhsTypeface
             this.textSize = textSize
-            letterSpacing = 0.04f
+            letterSpacing = 0f
             strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
         }
 
-        fun text(str: String, x: Float, y: Float, align: Paint.Align, fill: Int) {
+        fun text(value: String, x: Float, y: Float, align: Paint.Align, color: Int = white) {
             paint.textAlign = align
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = outline * 2f + boldStroke
             paint.color = Color.BLACK
-            canvas.drawText(str, x, y, paint)
+            canvas.drawText(value, x, y, paint)
             paint.style = Paint.Style.FILL_AND_STROKE
             paint.strokeWidth = boldStroke
-            paint.color = fill
-            canvas.drawText(str, x, y, paint)
+            paint.color = color
+            canvas.drawText(value, x, y, paint)
         }
 
-        fun rectShape(l: Float, t: Float, r: Float, b: Float, filled: Boolean, line: Float) {
+        fun outlinedRect(l: Float, t: Float, r: Float, b: Float, filled: Boolean, stroke: Float) {
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = line + outline * 2f
+            paint.strokeWidth = stroke + outline * 2f
             paint.color = Color.BLACK
             canvas.drawRect(l, t, r, b, paint)
-            paint.color = white
             if (filled) {
                 paint.style = Paint.Style.FILL
+                paint.color = white
                 canvas.drawRect(l, t, r, b, paint)
             }
             paint.style = Paint.Style.STROKE
-            paint.strokeWidth = line
+            paint.strokeWidth = stroke
+            paint.color = white
             canvas.drawRect(l, t, r, b, paint)
         }
 
         if (style == 1) {
-            // cassette icon
-            val tapeL = marginX
-            val tapeT = h * 0.123f
-            val tapeW = h * 0.069f
-            val tapeH = h * 0.041f
-            rectShape(tapeL, tapeT, tapeL + tapeW, tapeT + tapeH, true, h * 0.004f)
+            // Cassette, 4.7% W by 3.8% H.
+            val cassetteX = left
+            val cassetteY = h * 0.129f
+            val cassetteW = w * 0.047f
+            val cassetteH = h * 0.038f
+            outlinedRect(cassetteX, cassetteY, cassetteX + cassetteW, cassetteY + cassetteH, true, h * 0.0015f)
             paint.style = Paint.Style.FILL
             paint.color = Color.BLACK
-            val reel = tapeH * 0.23f
-            canvas.drawCircle(tapeL + tapeW * 0.30f, tapeT + tapeH * 0.52f, reel, paint)
-            canvas.drawCircle(tapeL + tapeW * 0.70f, tapeT + tapeH * 0.52f, reel, paint)
+            val reelRadius = cassetteH * 0.22f
+            canvas.drawCircle(cassetteX + cassetteW * 0.30f, cassetteY + cassetteH * 0.52f, reelRadius, paint)
+            canvas.drawCircle(cassetteX + cassetteW * 0.70f, cassetteY + cassetteH * 0.52f, reelRadius, paint)
 
-            // battery icon: nub on the left, three segments filled from the right
-            val batL = tapeL + tapeW + h * 0.022f
-            val batT = h * 0.124f
-            val batW = h * 0.086f
-            val batH = h * 0.040f
-            val line = h * 0.005f
-            rectShape(batL - h * 0.009f, batT + batH * 0.30f, batL, batT + batH * 0.70f, true, h * 0.002f)
-            rectShape(batL, batT, batL + batW, batT + batH, false, line)
-            val level = osdBatteryPercent
-            val filled = if (level in 0..100) ((level + 32) / 33).coerceIn(0, 3) else 2
-            val inset = line * 1.7f
-            val gap = h * 0.004f
-            val segW = (batW - inset * 2f - gap * 2f) / 3f
+            // Battery terminal is on the left; cells are filled from right to left.
+            val batteryX = cassetteX + cassetteW + w * 0.020f
+            val batteryY = cassetteY
+            val batteryW = w * 0.060f
+            val batteryH = h * 0.038f
+            val border = h * 0.0014f
+            outlinedRect(batteryX, batteryY, batteryX + batteryW, batteryY + batteryH, false, border)
+            val nubW = w * 0.006f
+            val nubH = batteryH * 0.40f
             paint.style = Paint.Style.FILL
             paint.color = white
-            for (i in 0 until filled) {
-                val segRight = batL + batW - inset - i * (segW + gap)
-                canvas.drawRect(segRight - segW, batT + inset, segRight, batT + batH - inset, paint)
+            canvas.drawRect(batteryX - nubW, batteryY + batteryH * 0.30f, batteryX, batteryY + batteryH * 0.70f, paint)
+
+            val inset = border * 1.7f
+            val gap = w * 0.0022f
+            val cellW = (batteryW - inset * 2f - gap * 2f) / 3f
+            val cellH = batteryH - inset * 2f
+            val level = osdBatteryPercent
+            val cells = if (level in 0..100) ((level + 32) / 33).coerceIn(0, 3) else 2
+            for (index in 0 until cells) {
+                val cellIndex = 2 - index
+                val x = batteryX + inset + cellIndex * (cellW + gap)
+                canvas.drawRect(x, batteryY + inset, x + cellW, batteryY + inset + cellH, paint)
             }
 
-            text("TBC", marginX, line2, Paint.Align.LEFT, green)
-            text(if (recording) "SP" else "LP", right, line1, Paint.Align.RIGHT, white)
+            text("TBC", left, h * 0.233f, Paint.Align.LEFT, green)
+            text(if (recording) "SP" else "LP", right, h * 0.167f, Paint.Align.RIGHT)
             val hours = elapsedSec / 3600L
             val minutes = (elapsedSec % 3600L) / 60L
             val seconds = elapsedSec % 60L
-            text(String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds), right, line2, Paint.Align.RIGHT, white)
-        } else {
-            val y = h * 0.31f
-            text("W", marginX, y, Paint.Align.LEFT, white)
-            val left = marginX + textSize * 0.9f
-            val rightEnd = width * 0.47f
-            val lineY = y - capH * 0.5f
-            val cx = left + (rightEnd - left) * 0.58f
-            paint.style = Paint.Style.STROKE
-            paint.strokeCap = Paint.Cap.ROUND
-            paint.strokeWidth = h * 0.010f + outline * 2f
-            paint.color = Color.BLACK
-            canvas.drawLine(left, lineY, rightEnd, lineY, paint)
-            paint.strokeWidth = h * 0.010f
-            paint.color = white
-            canvas.drawLine(left, lineY, rightEnd, lineY, paint)
+            text(String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds), right, h * 0.238f, Paint.Align.RIGHT)
+        }
+
+        // Shared W [box + square thumb] T zoom row, hidden except during zoom interaction.
+        if (zoomBarVisible) {
+            val baseline = h * 0.296f
+            text("W", left, baseline, Paint.Align.LEFT)
+            paint.textSize = textSize
+            paint.textAlign = Paint.Align.LEFT
+            val boxX = left + paint.measureText("W") + w * 0.014f
+            val boxW = w * 0.125f
+            val boxH = h * 0.035f
+            val boxY = baseline - capHeight * 0.78f
+            outlinedRect(boxX, boxY, boxX + boxW, boxY + boxH, false, h * 0.0013f)
+            val ratioMax = max(1f, maxZoom)
+            val progress = if (ratioMax <= 1f) 0f else ((outputZoomRatio - 1f) / (ratioMax - 1f)).coerceIn(0f, 1f)
+            val thumb = w * 0.025f
+            val leftCenter = boxX + thumb * 0.5f
+            val rightCenter = boxX + boxW - thumb * 0.5f
+            val centerX = leftCenter + (rightCenter - leftCenter) * progress
             paint.style = Paint.Style.FILL
-            paint.color = Color.BLACK
-            canvas.drawCircle(cx, lineY, h * 0.020f + outline, paint)
             paint.color = white
-            canvas.drawCircle(cx, lineY, h * 0.020f, paint)
-            paint.strokeCap = Paint.Cap.BUTT
-            text("T", rightEnd + textSize * 0.45f, y, Paint.Align.LEFT, white)
+            canvas.drawRect(centerX - thumb * 0.5f, boxY + (boxH - thumb) * 0.5f,
+                centerX + thumb * 0.5f, boxY + (boxH + thumb) * 0.5f, paint)
+            text("T", boxX + boxW + w * 0.012f, baseline, Paint.Align.LEFT)
         }
 
         if (includeDate) {
@@ -845,37 +866,39 @@ class MainActivity : ComponentActivity() {
             val hour12 = SimpleDateFormat("h", Locale.US).format(now).toInt()
             val minute = SimpleDateFormat("mm", Locale.US).format(now)
             val ampm = SimpleDateFormat("a", Locale.US).format(now).uppercase(Locale.US)
-
-            // "DEC  3 '89": the font has no apostrophe glyph, so the tick is drawn as a slanted bar.
+            val dateBaseline = h * 0.833f
+            val timeBaseline = h * 0.904f
             val year = "89"
             paint.textAlign = Paint.Align.LEFT
             paint.style = Paint.Style.FILL
-            val yearW = paint.measureText(year)
-            val apoW = textSize * 0.22f
-            val spaceW = textSize * 0.26f
-            val yearX = right - yearW
-            text(year, yearX, dateY, Paint.Align.LEFT, white)
-            val apoH = capH * 0.46f
-            val apoTh = textSize * 0.075f
-            val skew = apoH * 0.38f
-            val apoX = yearX - apoW * 0.70f
-            val apoTop = dateY - capH
-            val apo = android.graphics.Path().apply {
-                moveTo(apoX + skew, apoTop)
-                lineTo(apoX + skew + apoTh, apoTop)
-                lineTo(apoX + apoTh, apoTop + apoH)
-                lineTo(apoX, apoTop + apoH)
+            val yearWidth = paint.measureText(year)
+            val yearLeft = right - yearWidth
+            text(year, right, dateBaseline, Paint.Align.RIGHT)
+
+            // Slanted apostrophe substitute before the fixed 1989 year.
+            val apostropheWidth = textSize * 0.19f
+            val apostropheHeight = capHeight * 0.48f
+            val apostropheThickness = max(0.6f, textSize * 0.065f)
+            val apostropheLeft = yearLeft - apostropheWidth
+            val apostropheTop = dateBaseline - capHeight * 0.88f
+            val apostrophe = android.graphics.Path().apply {
+                moveTo(apostropheLeft + apostropheWidth * 0.58f, apostropheTop)
+                lineTo(apostropheLeft + apostropheWidth * 0.58f + apostropheThickness, apostropheTop)
+                lineTo(apostropheLeft + apostropheThickness, apostropheTop + apostropheHeight)
+                lineTo(apostropheLeft, apostropheTop + apostropheHeight)
                 close()
             }
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = outline * 2f
             paint.color = Color.BLACK
-            canvas.drawPath(apo, paint)
+            canvas.drawPath(apostrophe, paint)
             paint.style = Paint.Style.FILL
             paint.color = white
-            canvas.drawPath(apo, paint)
-            text(String.format(Locale.US, "%s %2d", month, day), yearX - apoW - spaceW, dateY, Paint.Align.RIGHT, white)
-            text(String.format(Locale.US, "%s %2d:%s", ampm, hour12, minute), right, timeY, Paint.Align.RIGHT, white)
+            canvas.drawPath(apostrophe, paint)
+
+            val dateText = String.format(Locale.US, "%s  %2d", month, day)
+            text(dateText, apostropheLeft - textSize * 0.24f, dateBaseline, Paint.Align.RIGHT)
+            text(String.format(Locale.US, "%s  %2d:%s", ampm, hour12, minute), right, timeBaseline, Paint.Align.RIGHT)
         }
     }
 
@@ -1070,6 +1093,7 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun setZoom(value: Float) { safeUi("Zoom") { setZoom(value) } }
         @JavascriptInterface fun switchCamera() { safeUi("Camera switch") { switchCamera() } }
         @JavascriptInterface fun setNightVision(enabled: Boolean) { safeUi("Night vision") { setNightVision(enabled) } }
+        @JavascriptInterface fun setFlash(enabled: Boolean) { safeUi("Flash") { setFlash(enabled) } }
         @JavascriptInterface fun setFisheye(enabled: Boolean): Boolean {
             if (enabled && (fisheyeCandidate == null || lensFacing != CameraSelector.LENS_FACING_BACK)) return false
             safeUi("Fisheye") { setFisheye(enabled) }
@@ -1081,8 +1105,12 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface fun setOsdSettings(enabled: Boolean, style: Int, includeDate: Boolean) {
             updateOutputOsd(enabled, style, includeDate)
         }
-        @JavascriptInterface fun setNtscSettings(enabled: Boolean, strength: Int, vhsPreset: Boolean) {
-            updateRealtimeNtsc(enabled, strength, vhsPreset)
+        @JavascriptInterface fun setNtscSettings(
+            enabled: Boolean, strength: Int, preset: Int,
+            tracking: Int, compositeNoise: Int, chromaNoise: Int, snow: Int,
+            headSwitching: Int, ringing: Int, chromaSmear: Int, edgeWave: Int
+        ) {
+            updateRealtimeNtsc(enabled, strength, preset, tracking, compositeNoise, chromaNoise, snow, headSwitching, ringing, chromaSmear, edgeWave)
         }
 
         @JavascriptInterface fun takePhoto(flags: Int, tapeSpeed: Int, strength: Float, useOsd: Boolean, osdStyle: Int, useDate: Boolean) {
@@ -1096,6 +1124,7 @@ class MainActivity : ComponentActivity() {
         activeRecording?.stop()
         cameraProvider?.unbindAll()
         releaseVideoOsdEffect()
+        zoomHideHandler.removeCallbacks(hideZoomBarRunnable)
         cameraExecutor.shutdown()
         if (::webView.isInitialized) {
             webView.removeJavascriptInterface("AndroidCameraBridge")
