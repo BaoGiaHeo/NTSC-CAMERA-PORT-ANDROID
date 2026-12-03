@@ -1,0 +1,4 @@
+Real VHS Font
+Source: user-provided real-vhs-font.zip
+License declared in its bundled info.txt: Freeware, Non-Commercial.
+The font is bundled only for the non-commercial NTSC CAMERA PORT ANDROID project.
