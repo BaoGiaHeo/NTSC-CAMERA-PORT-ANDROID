@@ -47,3 +47,5 @@ dependencies {
     implementation("androidx.camera:camera-video:$cameraX")
     implementation("androidx.camera:camera-view:$cameraX")
 }
+
+// v1.2.0 CameraX + native NTSC build pipeline.
