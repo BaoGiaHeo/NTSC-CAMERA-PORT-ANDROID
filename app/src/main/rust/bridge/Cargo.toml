@@ -10,3 +10,6 @@ crate-type = ["cdylib"]
 [dependencies]
 ntsc-rs = { path = "../ntscrs" }
 jni = { version = "0.21.1", default-features = false }
+
+[lints]
+workspace = true
