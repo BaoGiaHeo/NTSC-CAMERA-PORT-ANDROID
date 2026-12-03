@@ -44,6 +44,7 @@ import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.Camera2Interop
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.AspectRatio
+import androidx.camera.core.DynamicRange
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraEffect
@@ -102,6 +103,7 @@ class MainActivity : ComponentActivity() {
     private var aspectRatio = AspectRatio.RATIO_4_3
     private var qualityIndex = 0
     private var nightVisionEnabled = false
+    private var flashEnabled = false
 
     @Volatile private var outputOsdEnabled = true
     @Volatile private var outputOsdStyle = 1
@@ -111,9 +113,12 @@ class MainActivity : ComponentActivity() {
     @Volatile private var osdBatteryPercent = -1
     @Volatile private var outputZoomRatio = 1f
     @Volatile private var ntscRealtimeEnabled = true
-    @Volatile private var ntscRealtimeStrength = 75
-    @Volatile private var ntscRealtimeVhsPreset = true
-    private val overlayFrameNumber = AtomicLong(0L)
+    @Volatile private var ntscRealtimeStrength = 55
+    @Volatile private var ntscRealtimePreset = 1 // Tracking=0, Original=1, 90s=2
+    @Volatile private var ntscRealtimeTuning = floatArrayOf(0.42f, 0.30f, 0.35f, 0.15f, 0.45f, 0.45f, 0.50f, 0.45f)
+    @Volatile private var zoomBarVisible = false
+    private val zoomHideHandler = Handler(android.os.Looper.getMainLooper())
+    private val hideZoomBarRunnable = Runnable { zoomBarVisible = false }
     private var vhsProcessor: VhsSurfaceProcessor? = null
     private val realVhsTypeface: Typeface by lazy {
         try { Typeface.createFromAsset(assets, "fonts/RealVhsFontRegular.ttf") } catch (_: Exception) { Typeface.MONOSPACE }
@@ -279,7 +284,7 @@ class MainActivity : ComponentActivity() {
         return if (lensFacing == CameraSelector.LENS_FACING_FRONT) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
     }
 
-    @OptIn(ExperimentalCamera2Interop::class)
+        @OptIn(ExperimentalCamera2Interop::class)
     private fun bindCamera() {
         val provider = cameraProvider ?: return
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
@@ -290,14 +295,42 @@ class MainActivity : ComponentActivity() {
             videoCapture = null
             releaseVideoOsdEffect()
             val selector = selectedCameraSelector()
+            if (!provider.hasCamera(selector)) throw IllegalStateException("Selected camera is unavailable")
             val physicalId = if (fisheyeEnabled) fisheyeCandidate?.physicalId else null
+            val selectedInfo = provider.availableCameraInfos.firstOrNull { info ->
+                if (fisheyeEnabled && fisheyeCandidate != null)
+                    Camera2CameraInfo.from(info).cameraId == fisheyeCandidate!!.logicalId
+                else info.lensFacing == lensFacing
+            }
+            val supported = try {
+                selectedInfo?.let { Recorder.getVideoCapabilities(it).getSupportedQualities(DynamicRange.SDR) }.orEmpty()
+            } catch (_: Throwable) { emptyList() }
+            val requested = when (qualityIndex.coerceIn(0, 2)) {
+                0 -> listOf(Quality.SD, Quality.HD, Quality.FHD)
+                1 -> listOf(Quality.HD, Quality.SD, Quality.FHD)
+                else -> listOf(Quality.FHD, Quality.HD, Quality.SD)
+            }
+            val resolvedQuality = requested.firstOrNull { supported.isEmpty() || it in supported } ?: Quality.SD
+            qualityIndex = when (resolvedQuality) {
+                Quality.SD -> 0
+                Quality.HD -> 1
+                else -> 2
+            }
+            val qualityFlags = if (supported.isEmpty()) "true,true,true" else
+                "${Quality.SD in supported},${Quality.HD in supported},${Quality.FHD in supported}"
+            notifyJs("onNativeQualityInfo", "$qualityFlags,$qualityIndex")
+            val recorderQuality = QualitySelector.from(
+                resolvedQuality,
+                FallbackStrategy.lowerQualityOrHigherThan(resolvedQuality)
+            )
             val resolution = resolutionSelector()
             val rotation = previewView.display?.rotation ?: android.view.Surface.ROTATION_0
             val previewBuilder = Preview.Builder().setTargetRotation(rotation).setResolutionSelector(resolution)
             val imageBuilder = ImageCapture.Builder().setTargetRotation(rotation)
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .setFlashMode(if (flashEnabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF)
                 .setResolutionSelector(resolution)
-            val recorder = Recorder.Builder().setQualitySelector(qualitySelector(qualityIndex)).build()
+            val recorder = Recorder.Builder().setQualitySelector(recorderQuality).build()
             val videoBuilder = VideoCapture.Builder(recorder).setTargetRotation(rotation)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !physicalId.isNullOrBlank()) {
                 Camera2Interop.Extender(previewBuilder).setPhysicalCameraId(physicalId)
@@ -307,21 +340,59 @@ class MainActivity : ComponentActivity() {
             val preview = previewBuilder.build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
             val stillUseCase = imageBuilder.build()
             val videoUseCase = videoBuilder.build()
-            imageCapture = stillUseCase
-            videoCapture = videoUseCase
-            camera = try {
+            var bound: Camera? = null
+            try {
                 val group = UseCaseGroup.Builder()
                     .addUseCase(preview)
                     .addUseCase(stillUseCase)
                     .addUseCase(videoUseCase)
                     .addEffect(ensureVideoOsdEffect())
                     .build()
-                provider.bindToLifecycle(this, selector, group)
-            } catch (effectError: Exception) {
+                bound = provider.bindToLifecycle(this, selector, group)
+                imageCapture = stillUseCase
+                videoCapture = videoUseCase
+            } catch (_: Throwable) {
+                releaseVideoOsdEffect()
                 provider.unbindAll()
-                notifyJs("onNativeError", "Video OSD effect unavailable; recording without OSD: ${effectError.message ?: "unsupported"}")
-                provider.bindToLifecycle(this, selector, preview, stillUseCase, videoUseCase)
+                try {
+                    bound = provider.bindToLifecycle(this, selector, preview, stillUseCase, videoUseCase)
+                    imageCapture = stillUseCase
+                    videoCapture = videoUseCase
+                } catch (_: Throwable) {
+                    provider.unbindAll()
+                    try {
+                        val videoGroup = UseCaseGroup.Builder()
+                            .addUseCase(preview)
+                            .addUseCase(videoUseCase)
+                            .addEffect(ensureVideoOsdEffect())
+                            .build()
+                        bound = provider.bindToLifecycle(this, selector, videoGroup)
+                        imageCapture = null
+                        videoCapture = videoUseCase
+                    } catch (_: Throwable) {
+                        releaseVideoOsdEffect()
+                        provider.unbindAll()
+                        try {
+                            bound = provider.bindToLifecycle(this, selector, preview, videoUseCase)
+                            imageCapture = null
+                            videoCapture = videoUseCase
+                        } catch (videoError: Throwable) {
+                            provider.unbindAll()
+                            try {
+                                bound = provider.bindToLifecycle(this, selector, preview, stillUseCase)
+                                imageCapture = stillUseCase
+                                videoCapture = null
+                            } catch (stillError: Throwable) {
+                                provider.unbindAll()
+                                imageCapture = null
+                                videoCapture = null
+                                bound = provider.bindToLifecycle(this, selector, preview)
+                            }
+                        }
+                    }
+                }
             }
+            camera = bound
             previewView.visibility = View.VISIBLE
             camera?.cameraControl?.setZoomRatio(1f)
             camera?.cameraInfo?.zoomState?.observe(this) { zoom ->
@@ -330,9 +401,14 @@ class MainActivity : ComponentActivity() {
                     notifyJs("onNativeZoomInfo", "${maxZoom},${zoom.zoomRatio}")
                 }
             }
+            if (camera?.cameraInfo?.hasFlashUnit() != true) flashEnabled = false
+            notifyJs("onNativeFlashChanged", flashEnabled.toString())
             updateNightTint()
             sendCameraInfo()
         } catch (error: Exception) {
+            camera = null
+            imageCapture = null
+            videoCapture = null
             if (fisheyeEnabled) {
                 fisheyeEnabled = false
                 notifyJs("onNativeError", "Ultra-wide lens could not be bound; returning to main camera")
@@ -345,7 +421,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun qualitySelector(index: Int): QualitySelector {
-        val q = when (index.coerceIn(0, 2)) { 0 -> Quality.SD; 1 -> Quality.HD; else -> Quality.FHD }
+        val q = when (index.coerceIn(0, 2)) {
+            0 -> Quality.SD
+            1 -> Quality.HD
+            else -> Quality.FHD
+        }
         return QualitySelector.from(q, FallbackStrategy.lowerQualityOrHigherThan(q))
     }
 
@@ -384,6 +464,9 @@ class MainActivity : ComponentActivity() {
         }
         val actual = value.coerceIn(1f, if (fisheyeEnabled) 1f else maxZoom)
         outputZoomRatio = actual
+        zoomBarVisible = true
+        zoomHideHandler.removeCallbacks(hideZoomBarRunnable)
+        zoomHideHandler.postDelayed(hideZoomBarRunnable, 1500L)
         try {
             val future = control.setZoomRatio(actual)
             future.addListener({
@@ -435,27 +518,47 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    private fun setNightVision(enabled: Boolean) {
-        nightVisionEnabled = enabled
-        updateNightTint()
+    private fun setFlash(enabled: Boolean) {
         val current = camera
-        if (current?.cameraInfo?.hasFlashUnit() == true) {
-            try {
-                val future = current.cameraControl.enableTorch(enabled)
-                future.addListener({
-                    try { future.get() }
-                    catch (error: Throwable) { Log.w("NTSC-Camera", "Hardware torch unavailable; retaining night tint", error) }
-                }, ContextCompat.getMainExecutor(this))
-            } catch (error: Throwable) {
-                Log.w("NTSC-Camera", "Unable to toggle hardware torch", error)
-            }
+        if (current?.cameraInfo?.hasFlashUnit() != true) {
+            flashEnabled = false
+            notifyJs("onNativeFlashChanged", "false")
+            notifyJs("onNativeError", "Flash is not available on this camera")
+            return
+        }
+        try {
+            val future = current.cameraControl.enableTorch(enabled)
+            future.addListener({
+                try {
+                    future.get()
+                    flashEnabled = enabled
+                    imageCapture?.flashMode = if (enabled) ImageCapture.FLASH_MODE_ON else ImageCapture.FLASH_MODE_OFF
+                    notifyJs("onNativeFlashChanged", flashEnabled.toString())
+                } catch (error: Throwable) {
+                    flashEnabled = false
+                    imageCapture?.flashMode = ImageCapture.FLASH_MODE_OFF
+                    notifyJs("onNativeFlashChanged", "false")
+                    notifyJs("onNativeError", "Flash could not be enabled on this camera")
+                    Log.w("NTSC-Camera", "Flash toggle failed", error)
+                }
+            }, ContextCompat.getMainExecutor(this))
+        } catch (error: Throwable) {
+            flashEnabled = false
+            notifyJs("onNativeFlashChanged", "false")
+            notifyJs("onNativeError", "Flash could not be enabled on this camera")
+            Log.w("NTSC-Camera", "Flash toggle failed", error)
         }
     }
 
+    private fun setNightVision(enabled: Boolean) {
+        nightVisionEnabled = enabled
+        updateNightTint()
+    }
+
     private fun updateNightTint() {
-        nightTint.setBackgroundColor(Color.rgb(194, 239, 176))
-        nightTint.alpha = if (nightVisionEnabled) 0.30f else 0f
-        nightTint.visibility = if (nightVisionEnabled) View.VISIBLE else View.GONE
+        // Night vision is applied in the GPU frame processor, not over the UI.
+        nightTint.alpha = 0f
+        nightTint.visibility = View.GONE
     }
 
     private fun setAspect(ratio: String) {
@@ -490,10 +593,11 @@ class MainActivity : ComponentActivity() {
     private fun ensureVideoOsdEffect(): CameraEffect {
         val processor = VhsSurfaceProcessor(
             strength = { if (ntscRealtimeEnabled) ntscRealtimeStrength / 100f else 0f },
-            heavy = { ntscRealtimeVhsPreset },
+            heavy = { ntscRealtimePreset == 0 },
             night = { nightVisionEnabled },
             osdKey = { osdKey() },
             drawOsd = { canvas, w, h -> drawLiveOsd(canvas, w, h) },
+            tuning = { ntscRealtimeTuning },
             onError = { t -> notifyJs("onNativeError", "VHS effect failed: ${t.message ?: t.javaClass.simpleName}") }
         )
         vhsProcessor = processor
@@ -531,10 +635,17 @@ class MainActivity : ComponentActivity() {
         outputDateEnabled = includeDate
     }
 
-    private fun updateRealtimeNtsc(enabled: Boolean, strength: Int, vhsPreset: Boolean) {
+    private fun updateRealtimeNtsc(
+        enabled: Boolean, strength: Int, preset: Int,
+        tracking: Int, compositeNoise: Int, chromaNoise: Int, snow: Int,
+        headSwitching: Int, ringing: Int, chromaSmear: Int, edgeWave: Int
+    ) {
         ntscRealtimeEnabled = enabled
         ntscRealtimeStrength = strength.coerceIn(0, 100)
-        ntscRealtimeVhsPreset = vhsPreset
+        ntscRealtimePreset = preset.coerceIn(0, 2)
+        ntscRealtimeTuning = floatArrayOf(
+            tracking, compositeNoise, chromaNoise, snow, headSwitching, ringing, chromaSmear, edgeWave
+        ).map { it.coerceIn(0, 100) / 100f }.toFloatArray()
     }
 
     private fun takePhoto(flags: Int, tapeSpeed: Int, strength: Float, useOsd: Boolean, osdStyle: Int, useDate: Boolean) {
