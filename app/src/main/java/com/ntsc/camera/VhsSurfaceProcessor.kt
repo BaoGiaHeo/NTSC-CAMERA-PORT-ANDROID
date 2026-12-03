@@ -45,6 +45,9 @@ class VhsSurfaceProcessor(
     /** Changes whenever the OSD picture has to be redrawn. -1 = OSD disabled. */
     private val osdKey: () -> Long,
     private val drawOsd: (Canvas, Int, Int) -> Unit,
+    /** Normalized ntsc-rs-inspired controls: tracking, composite noise, chroma noise, snow,
+     * head switching, ringing, chroma smear, edge wave. */
+    private val tuning: () -> FloatArray,
     private val onError: (Throwable) -> Unit
 ) : SurfaceProcessor, SurfaceTexture.OnFrameAvailableListener {
 
@@ -74,6 +77,14 @@ class VhsSurfaceProcessor(
     private var uNight = 0
     private var uHasOsd = 0
     private var uRes = 0
+    private var uTracking = 0
+    private var uCompositeNoise = 0
+    private var uChromaNoise = 0
+    private var uSnow = 0
+    private var uHeadSwitch = 0
+    private var uRinging = 0
+    private var uChromaSmear = 0
+    private var uEdgeWave = 0
 
     private val posBuffer: FloatBuffer = floatBuffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
     private val uvBuffer: FloatBuffer = floatBuffer(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f))
@@ -166,11 +177,14 @@ class VhsSurfaceProcessor(
             val s = if (strength() <= 0f) 0f else strength().coerceIn(0f, 1f)
             val isHeavy = heavy()
             val isNight = night()
+            val controls = tuning().let { values ->
+                FloatArray(8) { index -> (values.getOrNull(index) ?: 0.5f).coerceIn(0f, 1f) }
+            }
             for ((output, state) in outputs.entries.toList()) {
                 makeCurrent(state.eglSurface)
                 output.updateTransformMatrix(outMatrix, texMatrix)
                 uploadOsd(state, force = false)
-                drawFrame(state, time, s, isHeavy, isNight)
+                drawFrame(state, time, s, isHeavy, isNight, controls)
                 EGLExt.eglPresentationTimeANDROID(eglDisplay, state.eglSurface, timestamp)
                 EGL14.eglSwapBuffers(eglDisplay, state.eglSurface)
             }
@@ -179,7 +193,7 @@ class VhsSurfaceProcessor(
         }
     }
 
-    private fun drawFrame(state: OutState, time: Float, s: Float, isHeavy: Boolean, isNight: Boolean) {
+    private fun drawFrame(state: OutState, time: Float, s: Float, isHeavy: Boolean, isNight: Boolean, controls: FloatArray) {
         GLES20.glViewport(0, 0, state.size.width, state.size.height)
         GLES20.glClearColor(0f, 0f, 0f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
@@ -204,6 +218,14 @@ class VhsSurfaceProcessor(
         GLES20.glUniform1f(uNight, if (isNight) 1f else 0f)
         GLES20.glUniform1f(uHasOsd, if (state.hasOsd) 1f else 0f)
         GLES20.glUniform2f(uRes, state.size.width.toFloat(), state.size.height.toFloat())
+        GLES20.glUniform1f(uTracking, controls[0])
+        GLES20.glUniform1f(uCompositeNoise, controls[1])
+        GLES20.glUniform1f(uChromaNoise, controls[2])
+        GLES20.glUniform1f(uSnow, controls[3])
+        GLES20.glUniform1f(uHeadSwitch, controls[4])
+        GLES20.glUniform1f(uRinging, controls[5])
+        GLES20.glUniform1f(uChromaSmear, controls[6])
+        GLES20.glUniform1f(uEdgeWave, controls[7])
 
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         GLES20.glDisableVertexAttribArray(aPos)
@@ -315,6 +337,14 @@ class VhsSurfaceProcessor(
         uNight = GLES20.glGetUniformLocation(program, "uNight")
         uHasOsd = GLES20.glGetUniformLocation(program, "uHasOsd")
         uRes = GLES20.glGetUniformLocation(program, "uRes")
+        uTracking = GLES20.glGetUniformLocation(program, "uTracking")
+        uCompositeNoise = GLES20.glGetUniformLocation(program, "uCompositeNoise")
+        uChromaNoise = GLES20.glGetUniformLocation(program, "uChromaNoise")
+        uSnow = GLES20.glGetUniformLocation(program, "uSnow")
+        uHeadSwitch = GLES20.glGetUniformLocation(program, "uHeadSwitch")
+        uRinging = GLES20.glGetUniformLocation(program, "uRinging")
+        uChromaSmear = GLES20.glGetUniformLocation(program, "uChromaSmear")
+        uEdgeWave = GLES20.glGetUniformLocation(program, "uEdgeWave")
 
         val tex = IntArray(1)
         GLES20.glGenTextures(1, tex, 0)
@@ -386,6 +416,14 @@ uniform float uHeavy;
 uniform float uNight;
 uniform float uHasOsd;
 uniform vec2 uRes;
+uniform float uTracking;
+uniform float uCompositeNoise;
+uniform float uChromaNoise;
+uniform float uSnow;
+uniform float uHeadSwitch;
+uniform float uRinging;
+uniform float uChromaSmear;
+uniform float uEdgeWave;
 
 float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -434,18 +472,19 @@ void main() {
     float field = mod(line, 2.0);
 
     // ---- horizontal timing errors (per line jitter, interlace comb, wobble) ----
-    float jit = (hash(vec2(line, frame30)) - 0.5) * 0.0022 * s;
-    jit += (field - 0.5) * 0.0016 * s * (0.6 + 0.4 * sin(t * 2.3));
-    jit += 0.0018 * s * sin(uv.y * 9.0 + t * 1.6);
+    float jit = (hash(vec2(line, frame30)) - 0.5) * 0.0022 * s * uTracking;
+    jit += (field - 0.5) * 0.0016 * s * uTracking * (0.6 + 0.4 * sin(t * 2.3));
+    jit += 0.0018 * s * uTracking * sin(uv.y * 9.0 + t * 1.6);
+    jit += sin(t * 2.0 + uv.y * 24.0) * 0.0035 * s * uEdgeWave;
 
     // head switching noise at the bottom of the frame
     float hs = smoothstep(0.075, 0.0, uv.y);
-    jit += hs * (hash(vec2(line * 1.7, frame30 + 11.0)) - 0.5) * (0.035 + 0.045 * uHeavy) * s;
+    jit += hs * (hash(vec2(line * 1.7, frame30 + 11.0)) - 0.5) * (0.035 + 0.045 * uHeavy) * s * uHeadSwitch;
 
     // slow rolling tracking band
     float bandPos = fract(t * 0.085);
     float bd = abs(uv.y - bandPos);
-    float bandMask = smoothstep(0.03, 0.0, bd) * (0.35 + 0.65 * uHeavy);
+    float bandMask = smoothstep(0.03, 0.0, bd) * (0.35 + 0.65 * uHeavy) * uTracking;
     jit += bandMask * (hash(vec2(line, frame30 + 5.0)) - 0.5) * 0.03 * s;
 
     vec2 p = vec2(uv.x + jit, uv.y);
@@ -459,11 +498,11 @@ void main() {
     float yW1 = toYiq(scene(p - vec2(lw * 4.0, 0.0))).x;
     float yW2 = toYiq(scene(p + vec2(lw * 4.0, 0.0))).x;
     float yWide = (yW1 + yW2) * 0.5;
-    float y = yBlur + (yBlur - yWide) * (0.25 + 0.60 * s);
+    float y = yBlur + (yBlur - yWide) * (0.25 + 0.60 * s * uRinging);
 
     // ---- chroma: very low bandwidth, delayed to the right ----
-    float cw = 0.0048 + 0.0042 * s;
-    float cs = 0.0025 + 0.0040 * s;
+    float cw = 0.0020 + 0.0100 * s * uChromaSmear;
+    float cs = 0.0010 + 0.0060 * s * uChromaSmear;
     vec2 iq = vec2(0.0);
     float wsum = 0.0;
     for (int k = -3; k <= 3; k++) {
@@ -479,18 +518,18 @@ void main() {
     // chroma noise (blocky, low frequency) + per line phase wobble
     float cx = floor(uv.x * 110.0);
     vec2 cn = vec2(hash(vec2(cx, line + frame30 * 7.0)), hash(vec2(cx + 31.0, line + frame30 * 7.0))) - 0.5;
-    iq += cn * 0.13 * s;
+    iq += cn * 0.22 * s * uChromaNoise;
     float ph = (hash(vec2(line, frame30 + 2.0)) - 0.5) * 0.10 * s;
     iq = vec2(iq.x * cos(ph) - iq.y * sin(ph), iq.x * sin(ph) + iq.y * cos(ph));
 
     // ---- luma noise, scanlines, snow, tracking snow ----
     vec2 g = floor(uv * vec2(640.0, 480.0));
-    y += (hash(g + vec2(frame30 * 3.0, 17.0)) - 0.5) * 0.060 * s;
+    y += (hash(g + vec2(frame30 * 3.0, 17.0)) - 0.5) * 0.075 * s * uCompositeNoise;
     y *= 1.0 - 0.085 * s * (0.5 + 0.5 * cos(6.2831853 * uv.y * 240.0));
-    float snow = step(0.9985 - 0.0010 * uHeavy, hash(vec2(floor(uv.x * 320.0), line + frame30 * 13.0)));
-    y += snow * 0.55 * s * (0.4 + 0.6 * uHeavy);
-    y += bandMask * (hash(g + vec2(frame30, 3.0)) - 0.35) * 0.45 * s;
-    y += hs * (hash(g + vec2(frame30, 9.0)) - 0.4) * 0.35 * s;
+    float snow = step(0.9997 - 0.0012 * uSnow, hash(vec2(floor(uv.x * 320.0), line + frame30 * 13.0)));
+    y += snow * 0.75 * s * uSnow;
+    y += bandMask * (hash(g + vec2(frame30, 3.0)) - 0.35) * 0.45 * s * uTracking;
+    y += hs * (hash(g + vec2(frame30, 9.0)) - 0.4) * 0.35 * s * uHeadSwitch;
 
     vec3 c = fromYiq(vec3(y, iq));
 
