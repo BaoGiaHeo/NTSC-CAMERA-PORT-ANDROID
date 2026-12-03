@@ -376,16 +376,40 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setZoom(value: Float) {
+        val control = camera?.cameraControl ?: run {
+            notifyJs("onNativeError", "Camera is not ready for zoom")
+            return
+        }
         val actual = value.coerceIn(1f, if (fisheyeEnabled) 1f else maxZoom)
         outputZoomRatio = actual
-        camera?.cameraControl?.setZoomRatio(actual)
+        try {
+            val future = control.setZoomRatio(actual)
+            future.addListener({
+                try { future.get() }
+                catch (error: Throwable) {
+                    notifyJs("onNativeError", "Zoom failed: " + (error.cause?.message ?: error.message ?: "unsupported"))
+                }
+            }, ContextCompat.getMainExecutor(this))
+        } catch (error: Throwable) {
+            notifyJs("onNativeError", "Zoom failed: " + (error.message ?: "unsupported"))
+        }
     }
 
     private fun switchCamera() {
+        if (activeRecording != null) {
+            notifyJs("onNativeError", "Stop recording before switching cameras")
+            return
+        }
+        val previous = lensFacing
         if (fisheyeEnabled) fisheyeEnabled = false
         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
-        bindCamera()
-        notifyJs("onNativeCameraSwitched", if (lensFacing == CameraSelector.LENS_FACING_FRONT) "front" else "back")
+        try {
+            bindCamera()
+            notifyJs("onNativeCameraSwitched", if (lensFacing == CameraSelector.LENS_FACING_FRONT) "front" else "back")
+        } catch (error: Throwable) {
+            lensFacing = previous
+            notifyJs("onNativeError", "Camera switch failed: " + (error.message ?: "unsupported"))
+        }
     }
 
     private fun setFisheye(enabled: Boolean): Boolean {
@@ -397,9 +421,21 @@ class MainActivity : ComponentActivity() {
 
     private fun setNightVision(enabled: Boolean) {
         nightVisionEnabled = enabled
-        if (camera?.cameraInfo?.hasFlashUnit() == true) camera?.cameraControl?.enableTorch(enabled)
         updateNightTint()
+        val current = camera
+        if (current?.cameraInfo?.hasFlashUnit() == true) {
+            try {
+                val future = current.cameraControl.enableTorch(enabled)
+                future.addListener({
+                    try { future.get() }
+                    catch (error: Throwable) { Log.w("NTSC-Camera", "Hardware torch unavailable; retaining night tint", error) }
+                }, ContextCompat.getMainExecutor(this))
+            } catch (error: Throwable) {
+                Log.w("NTSC-Camera", "Unable to toggle hardware torch", error)
+            }
+        }
     }
+
     private fun updateNightTint() { nightTint.visibility = if (nightVisionEnabled) View.VISIBLE else View.GONE }
 
     private fun setAspect(ratio: String) {
