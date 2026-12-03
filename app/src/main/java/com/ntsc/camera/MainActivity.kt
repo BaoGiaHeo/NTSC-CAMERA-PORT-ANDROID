@@ -102,6 +102,8 @@ class MainActivity : ComponentActivity() {
     private var maxZoom = 1f
     private var aspectRatio = AspectRatio.RATIO_4_3
     private var qualityIndex = 0
+    private var capturePhotoMode = true
+    private var pendingCapturePhotoMode: Boolean? = null
     private var nightVisionEnabled = false
     private var flashEnabled = false
 
@@ -115,7 +117,7 @@ class MainActivity : ComponentActivity() {
     @Volatile private var ntscRealtimeEnabled = true
     @Volatile private var ntscRealtimeStrength = 55
     @Volatile private var ntscRealtimePreset = 1 // Tracking=0, Original=1, 90s=2
-    @Volatile private var ntscRealtimeTuning = floatArrayOf(0.42f, 0.30f, 0.35f, 0.15f, 0.45f, 0.45f, 0.50f, 0.45f)
+    @Volatile private var ntscRealtimeTuning = floatArrayOf(0.42f, 0.30f, 0.35f, 0.15f, 0.45f, 0.45f, 0.50f, 0.45f, 0.50f, 0.55f, 0.55f, 0.55f, 0.12f, 0.20f)
     @Volatile private var zoomBarVisible = false
     private val zoomHideHandler = Handler(android.os.Looper.getMainLooper())
     private val hideZoomBarRunnable = Runnable { zoomBarVisible = false }
@@ -342,54 +344,31 @@ class MainActivity : ComponentActivity() {
             val videoUseCase = videoBuilder.build()
             var bound: Camera? = null
             try {
-                val group = UseCaseGroup.Builder()
-                    .addUseCase(preview)
-                    .addUseCase(stillUseCase)
-                    .addUseCase(videoUseCase)
-                    .addEffect(ensureVideoOsdEffect())
-                    .build()
+                val effect = if (capturePhotoMode) ensurePreviewOsdEffect() else ensureVideoOsdEffect()
+                val groupBuilder = UseCaseGroup.Builder().addUseCase(preview)
+                if (capturePhotoMode) groupBuilder.addUseCase(stillUseCase) else groupBuilder.addUseCase(videoUseCase)
+                val group = groupBuilder.addEffect(effect).build()
                 bound = provider.bindToLifecycle(this, selector, group)
-                imageCapture = stillUseCase
-                videoCapture = videoUseCase
-            } catch (_: Throwable) {
+                imageCapture = if (capturePhotoMode) stillUseCase else null
+                videoCapture = if (capturePhotoMode) null else videoUseCase
+            } catch (effectError: Throwable) {
                 releaseVideoOsdEffect()
                 provider.unbindAll()
                 try {
-                    bound = provider.bindToLifecycle(this, selector, preview, stillUseCase, videoUseCase)
-                    imageCapture = stillUseCase
-                    videoCapture = videoUseCase
-                } catch (_: Throwable) {
+                    bound = if (capturePhotoMode)
+                        provider.bindToLifecycle(this, selector, preview, stillUseCase)
+                    else
+                        provider.bindToLifecycle(this, selector, preview, videoUseCase)
+                    imageCapture = if (capturePhotoMode) stillUseCase else null
+                    videoCapture = if (capturePhotoMode) null else videoUseCase
+                } catch (bindError: Throwable) {
                     provider.unbindAll()
-                    try {
-                        val videoGroup = UseCaseGroup.Builder()
-                            .addUseCase(preview)
-                            .addUseCase(videoUseCase)
-                            .addEffect(ensureVideoOsdEffect())
-                            .build()
-                        bound = provider.bindToLifecycle(this, selector, videoGroup)
-                        imageCapture = null
-                        videoCapture = videoUseCase
-                    } catch (_: Throwable) {
-                        releaseVideoOsdEffect()
-                        provider.unbindAll()
-                        try {
-                            bound = provider.bindToLifecycle(this, selector, preview, videoUseCase)
-                            imageCapture = null
-                            videoCapture = videoUseCase
-                        } catch (videoError: Throwable) {
-                            provider.unbindAll()
-                            try {
-                                bound = provider.bindToLifecycle(this, selector, preview, stillUseCase)
-                                imageCapture = stillUseCase
-                                videoCapture = null
-                            } catch (stillError: Throwable) {
-                                provider.unbindAll()
-                                imageCapture = null
-                                videoCapture = null
-                                bound = provider.bindToLifecycle(this, selector, preview)
-                            }
-                        }
-                    }
+                    imageCapture = null
+                    videoCapture = null
+                    bound = provider.bindToLifecycle(this, selector, preview)
+                    notifyJs("onNativeError", if (capturePhotoMode)
+                        "Photo camera could not be started: ${bindError.message ?: "unsupported use case"}"
+                    else "Video camera could not be started: ${bindError.message ?: "unsupported use case"}")
                 }
             }
             camera = bound
@@ -588,6 +567,18 @@ class MainActivity : ComponentActivity() {
             notifyJs("onNativeError", "Aspect ratio change failed: " + (error.message ?: "unsupported"))
         }
     }
+    private fun setCaptureMode(photoMode: Boolean) {
+        if (capturePhotoMode == photoMode && pendingCapturePhotoMode == null) return
+        if (activeRecording != null) {
+            pendingCapturePhotoMode = photoMode
+            stopVideo()
+            return
+        }
+        pendingCapturePhotoMode = null
+        capturePhotoMode = photoMode
+        bindCamera()
+    }
+
     private fun setQuality(index: Int) {
         if (activeRecording != null) {
             notifyJs("onNativeError", "Video quality applies to the next recording")
@@ -604,7 +595,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** GPU VHS pass (see VhsSurfaceProcessor): applied to the live preview and to the recorded MP4, OSD included. */
-    private fun ensureVideoOsdEffect(): CameraEffect {
+    private fun createVhsEffect(targets: Int): CameraEffect {
         val processor = VhsSurfaceProcessor(
             strength = { if (ntscRealtimeEnabled) ntscRealtimeStrength / 100f else 0f },
             heavy = { ntscRealtimePreset == 0 },
@@ -616,7 +607,7 @@ class MainActivity : ComponentActivity() {
         )
         vhsProcessor = processor
         return object : CameraEffect(
-            CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE,
+            targets,
             processor.executor,
             processor,
             androidx.core.util.Consumer { t: Throwable ->
@@ -624,6 +615,12 @@ class MainActivity : ComponentActivity() {
             }
         ) {}
     }
+
+    private fun ensureVideoOsdEffect(): CameraEffect =
+        createVhsEffect(CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE)
+
+    private fun ensurePreviewOsdEffect(): CameraEffect =
+        createVhsEffect(CameraEffect.PREVIEW)
 
     /** Changes whenever the OSD picture must be redrawn; -1 when OSD is off. */
     private fun osdKey(): Long {
@@ -973,6 +970,11 @@ class MainActivity : ComponentActivity() {
                     is VideoRecordEvent.Finalize -> {
                         videoRecording = false
                         activeRecording = null
+                        pendingCapturePhotoMode?.let { requestedMode ->
+                            pendingCapturePhotoMode = null
+                            capturePhotoMode = requestedMode
+                            bindCamera()
+                        }
                         if (event.hasError()) notifyJs("onNativeError", "Video recording failed: ${event.error}")
                         else {
                             val savedUri = event.outputResults.outputUri
@@ -1115,6 +1117,7 @@ class MainActivity : ComponentActivity() {
         }
         @JavascriptInterface fun setAspectRatio(ratio: String) { safeUi("Aspect ratio") { setAspect(ratio) } }
         @JavascriptInterface fun setVideoQuality(index: Int) { safeUi("Video quality") { setQuality(index) } }
+        @JavascriptInterface fun setCaptureMode(photoMode: Boolean) { safeUi("Capture mode") { setCaptureMode(photoMode) } }
 
         @JavascriptInterface fun setOsdSettings(enabled: Boolean, style: Int, includeDate: Boolean) {
             updateOutputOsd(enabled, style, includeDate)
