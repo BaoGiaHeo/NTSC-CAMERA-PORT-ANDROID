@@ -782,6 +782,96 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) { -1 }
     }
 
+    private fun displayName(uri: Uri): String {
+        try {
+            contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val index = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
+                    if (index >= 0) return cursor.getString(index) ?: "NTSC media"
+                }
+            }
+        } catch (_: Exception) {}
+        return uri.lastPathSegment?.substringAfterLast('/') ?: "NTSC media"
+    }
+
+    private fun rememberRecentMedia(uri: Uri, title: String, mimeType: String, sourceBitmap: Bitmap?) {
+        try {
+            val thumbnail = try {
+                if (sourceBitmap != null) {
+                    val targetWidth = 200
+                    val targetHeight = max(1, sourceBitmap.height * targetWidth / sourceBitmap.width)
+                    Bitmap.createScaledBitmap(sourceBitmap, targetWidth, targetHeight, true)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    contentResolver.loadThumbnail(uri, Size(200, 150), null)
+                } else null
+            } catch (error: Exception) {
+                Log.w("NTSC-Camera", "Album thumbnail unavailable", error)
+                null
+            }
+            val thumbnail64 = thumbnail?.let { bitmap ->
+                val output = ByteArrayOutputStream()
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 72, output)
+                if (bitmap !== sourceBitmap) bitmap.recycle()
+                Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+            } ?: ""
+            val entry = JSONObject()
+                .put("uri", uri.toString())
+                .put("title", title)
+                .put("mime", mimeType)
+                .put("date", System.currentTimeMillis())
+                .put("thumbnail", thumbnail64)
+            val old = JSONArray(recentMediaPrefs.getString("items", "[]") ?: "[]")
+            val updated = JSONArray()
+            updated.put(entry)
+            var count = 1
+            for (index in 0 until old.length()) {
+                val previous = old.optJSONObject(index) ?: continue
+                if (previous.optString("uri") == uri.toString()) continue
+                if (count >= 24) break
+                updated.put(previous)
+                count++
+            }
+            recentMediaPrefs.edit().putString("items", updated.toString()).apply()
+            notifyJs("onNativeAlbumChanged", "updated")
+        } catch (error: Throwable) {
+            Log.e("NTSC-Camera", "Unable to store album entry", error)
+        }
+    }
+
+    private fun recentMediaJson(): String {
+        val value = recentMediaPrefs.getString("items", "[]") ?: "[]"
+        return if (value.startsWith("[")) value else "[]"
+    }
+
+    private fun openRecentMedia(uriText: String, mimeType: String): Boolean {
+        return try {
+            val uri = Uri.parse(uriText)
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, mimeType)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivity(Intent.createChooser(intent, "Open media"))
+            true
+        } catch (error: Throwable) {
+            notifyJs("onNativeError", "Cannot open media: " + (error.message ?: "no compatible app"))
+            false
+        }
+    }
+
+    private fun safeUi(actionName: String, action: () -> Unit) {
+        try {
+            runOnUiThread {
+                try { action() }
+                catch (error: Throwable) {
+                    Log.e("NTSC-Camera", actionName + " failed", error)
+                    notifyJs("onNativeError", actionName + " failed: " + (error.message ?: "unsupported"))
+                }
+            }
+        } catch (error: Throwable) {
+            Log.e("NTSC-Camera", actionName + " dispatch failed", error)
+            notifyJs("onNativeError", actionName + " failed: " + (error.message ?: "unsupported"))
+        }
+    }
+
     inner class AndroidCameraBridge {
         @JavascriptInterface fun getBatteryPercent(): Int = batteryPercent().also { osdBatteryPercent = it }
         @JavascriptInterface fun setPreviewBounds(x: Float, y: Float, width: Float, height: Float) {
