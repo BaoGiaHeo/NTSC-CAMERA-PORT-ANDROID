@@ -1,0 +1,12 @@
+[package]
+name = "ntsc-android-bridge"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "ntsc_android"
+crate-type = ["cdylib"]
+
+[dependencies]
+ntsc-rs = { path = "../ntscrs" }
+jni = { version = "0.21.1", default-features = false }
