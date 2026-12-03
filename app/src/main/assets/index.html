@@ -97,7 +97,6 @@
     border-radius:clamp(3px,.7vmin,9px); background:transparent; border:1px solid #28282a;
     box-shadow:inset 0 0 36px #0008; transition:background .2s ease, box-shadow .2s ease;
   }
-  #preview.night-vision::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:2; background:rgba(190,238,174,.30); mix-blend-mode:screen; }
   .live-osd { position:absolute; inset:0; z-index:3; pointer-events:none; color:#f8f8f5; font-family:RealVHS,ui-monospace,monospace; font-size:clamp(20px,4.1vmin,42px); line-height:1.12; letter-spacing:.015em; text-shadow:1px 1px 2px #000,0 0 4px #000; }
   .live-osd[hidden] { display:none; }
   .live-osd .osd-tl { position:absolute; left:5.5%; top:5.5%; }
@@ -385,7 +384,7 @@
   const i18n = {
     vi: {
       railLeft:'Công cụ bên trái', preview:'Xem trước camera', quickSettings:'Cài đặt nhanh', cameraControls:'Điều khiển camera',
-      config:'CẤU HÌNH', album:'ALBUM', openAlbum:'MỞ ALBUM', refresh:'LÀM MỚI', albumHelp:'ẢNH / VIDEO GẦN ĐÂY DO NTSC CAMERA TẠO', albumEmpty:'CHƯA CÓ ẢNH HOẶC VIDEO. HÃY CHỤP HOẶC QUAY TRƯỚC.', switch:'ĐỔI CAMERA', flash:'ĐÈN / NIGHT VISION', modes:'CHẾ ĐỘ', filter:'BỘ LỌC', openSettings:'MỞ CÀI ĐẶT', importVideo:'NHẬP VIDEO', zoom:'ZOOM', aspect:'TỶ LỆ 4:3', switchCamera:'ĐỔI CAMERA', nightToggle:'BẬT / TẮT NIGHT VISION', takePhoto:'CHỤP ẢNH', filterControls:'MỞ ĐIỀU KHIỂN BỘ LỌC',
+      config:'CẤU HÌNH', album:'ALBUM', openAlbum:'MỞ ALBUM', refresh:'LÀM MỚI', albumHelp:'ẢNH / VIDEO GẦN ĐÂY DO NTSC CAMERA TẠO', albumEmpty:'CHƯA CÓ ẢNH HOẶC VIDEO. HÃY CHỤP HOẶC QUAY TRƯỚC.', switch:'ĐỔI CAMERA', flash:'FLASH', modes:'CHẾ ĐỘ', filter:'BỘ LỌC', openSettings:'MỞ CÀI ĐẶT', importVideo:'NHẬP VIDEO', zoom:'ZOOM', aspect:'TỶ LỆ 4:3', switchCamera:'ĐỔI CAMERA', nightToggle:'BẬT / TẮT NIGHT VISION', takePhoto:'CHỤP ẢNH', filterControls:'MỞ ĐIỀU KHIỂN BỘ LỌC',
       dialogTitle:'CÀI ĐẶT CAMERA / OSD', close:'Đóng', osdOutput:'HIỂN THỊ OSD', osdStyle:'KIỂU OSD', osd2Zoom:'THANH ZOOM OSD 2', lockedPosition:'VỊ TRÍ CỐ ĐỊNH', dateStamp:'DẤU NGÀY / GIỜ',
       batteryIndicator:'PIN THIẾT BỊ', tapeStatusLabel:'TRẠNG THÁI BĂNG', videoScan:'QUÉT VIDEO', videoQuality:'CHẤT LƯỢNG VIDEO', nightVision:'NHÌN ĐÊM', language:'NGÔN NGỮ', author:'TÁC GIẢ',
       osd1Full:'OSD 1 · ĐẦY ĐỦ TRẠNG THÁI', osd2DateZoom:'OSD 2 · NGÀY / GIỜ + ZOOM CỐ ĐỊNH',
@@ -400,7 +399,7 @@
     },
     en: {
       railLeft:'Left controls', preview:'Camera preview', quickSettings:'Quick settings', cameraControls:'Camera controls',
-      config:'CONFIG', album:'ALBUM', openAlbum:'OPEN ALBUM', refresh:'REFRESH', albumHelp:'RECENT PHOTOS / VIDEOS CAPTURED BY NTSC CAMERA', albumEmpty:'NO RECENT MEDIA YET. TAKE A PHOTO OR RECORD A VIDEO FIRST.', switch:'SWITCH', flash:'FLASH / NIGHT VISION', modes:'MODES', filter:'FILTER', openSettings:'OPEN SETTINGS', importVideo:'IMPORT VIDEO', zoom:'ZOOM', aspect:'4:3 ASPECT', switchCamera:'SWITCH CAMERA', nightToggle:'TOGGLE NIGHT VISION', takePhoto:'TAKE PHOTO', filterControls:'OPEN FILTER CONTROLS',
+      config:'CONFIG', album:'ALBUM', openAlbum:'OPEN ALBUM', refresh:'REFRESH', albumHelp:'RECENT PHOTOS / VIDEOS CAPTURED BY NTSC CAMERA', albumEmpty:'NO RECENT MEDIA YET. TAKE A PHOTO OR RECORD A VIDEO FIRST.', switch:'SWITCH', flash:'FLASH', modes:'MODES', filter:'FILTER', openSettings:'OPEN SETTINGS', importVideo:'IMPORT VIDEO', zoom:'ZOOM', aspect:'4:3 ASPECT', switchCamera:'SWITCH CAMERA', nightToggle:'TOGGLE NIGHT VISION', takePhoto:'TAKE PHOTO', filterControls:'OPEN FILTER CONTROLS',
       dialogTitle:'CAMERA CONFIG / OSD', close:'Close', osdOutput:'OSD OUTPUT', osdStyle:'OSD STYLE', osd2Zoom:'OSD 2 ZOOM BAR', lockedPosition:'LOCKED POSITION', dateStamp:'DATE / TIME STAMP',
       batteryIndicator:'DEVICE BATTERY', tapeStatusLabel:'VIDEO TAPE STATUS', videoScan:'VIDEO SCAN', videoQuality:'VIDEO QUALITY', nightVision:'NIGHT VISION', language:'LANGUAGE', author:'AUTHOR',
       osd1Full:'OSD 1 · FULL STATUS', osd2DateZoom:'OSD 2 · DATE / TIME + LOCKED ZOOM',
@@ -415,7 +414,7 @@
     },
     ja: {
       railLeft:'左側コントロール', preview:'カメラプレビュー', quickSettings:'クイック設定', cameraControls:'カメラ操作',
-      config:'設定', album:'アルバム', openAlbum:'アルバムを開く', refresh:'更新', albumHelp:'NTSC CAMERAで撮影した最近の写真 / 動画', albumEmpty:'最近のメディアはありません。先に撮影してください。', switch:'カメラ切替', flash:'フラッシュ / ナイトビジョン', modes:'モード', filter:'フィルター', openSettings:'設定を開く', importVideo:'動画を読み込む', zoom:'ズーム', aspect:'4:3 比率', switchCamera:'カメラ切替', nightToggle:'ナイトビジョン切替', takePhoto:'写真を撮る', filterControls:'フィルター設定を開く',
+      config:'設定', album:'アルバム', openAlbum:'アルバムを開く', refresh:'更新', albumHelp:'NTSC CAMERAで撮影した最近の写真 / 動画', albumEmpty:'最近のメディアはありません。先に撮影してください。', switch:'カメラ切替', flash:'フラッシュ', modes:'モード', filter:'フィルター', openSettings:'設定を開く', importVideo:'動画を読み込む', zoom:'ズーム', aspect:'4:3 比率', switchCamera:'カメラ切替', nightToggle:'ナイトビジョン切替', takePhoto:'写真を撮る', filterControls:'フィルター設定を開く',
       dialogTitle:'カメラ設定 / OSD', close:'閉じる', osdOutput:'OSD出力', osdStyle:'OSDスタイル', osd2Zoom:'OSD 2 ズームバー', lockedPosition:'位置固定', dateStamp:'日付 / 時刻表示',
       batteryIndicator:'端末バッテリー', tapeStatusLabel:'録画テープ状態', videoScan:'映像スキャン', videoQuality:'映像品質', nightVision:'ナイトビジョン', language:'言語', author:'作者',
       osd1Full:'OSD 1 · 全ステータス', osd2DateZoom:'OSD 2 · 日付 / 時刻 + 固定ズーム',
