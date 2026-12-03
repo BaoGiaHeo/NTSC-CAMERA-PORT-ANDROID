@@ -413,10 +413,21 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setFisheye(enabled: Boolean): Boolean {
+        if (activeRecording != null) {
+            notifyJs("onNativeError", "Stop recording before changing lens")
+            return false
+        }
         if (enabled && (fisheyeCandidate == null || lensFacing != CameraSelector.LENS_FACING_BACK)) return false
+        val previous = fisheyeEnabled
         fisheyeEnabled = enabled
-        bindCamera()
-        return true
+        try {
+            bindCamera()
+            return true
+        } catch (error: Throwable) {
+            fisheyeEnabled = previous
+            notifyJs("onNativeError", "Fisheye switch failed: " + (error.message ?: "unsupported"))
+            return false
+        }
     }
 
     private fun setNightVision(enabled: Boolean) {
@@ -439,12 +450,26 @@ class MainActivity : ComponentActivity() {
     private fun updateNightTint() { nightTint.visibility = if (nightVisionEnabled) View.VISIBLE else View.GONE }
 
     private fun setAspect(ratio: String) {
+        if (activeRecording != null) {
+            notifyJs("onNativeError", "Stop recording before changing aspect ratio")
+            return
+        }
+        val previous = aspectRatio
         aspectRatio = if (ratio == "16:9") AspectRatio.RATIO_16_9 else AspectRatio.RATIO_4_3
-        bindCamera()
+        try { bindCamera() }
+        catch (error: Throwable) {
+            aspectRatio = previous
+            notifyJs("onNativeError", "Aspect ratio change failed: " + (error.message ?: "unsupported"))
+        }
     }
     private fun setQuality(index: Int) {
+        if (activeRecording != null) {
+            notifyJs("onNativeError", "Video quality applies to the next recording")
+            return
+        }
         qualityIndex = index.coerceIn(0, 2)
-        if (activeRecording == null) bindCamera()
+        try { bindCamera() }
+        catch (error: Throwable) { notifyJs("onNativeError", "Video quality update failed: " + (error.message ?: "unsupported")) }
     }
 
     private fun ensureVideoOsdEffect(): OverlayEffect {
