@@ -767,7 +767,17 @@
   $('configButton').addEventListener('click', () => $('configScrim').classList.add('open'));
   $('slidersButton').addEventListener('click', () => $('configScrim').classList.add('open'));
   $('closeConfig').addEventListener('click', () => $('configScrim').classList.remove('open'));
-  $('configScrim').addEventListener('click', (event) => { if (event.target === $('configScrim')) $('configScrim').classList.remove('open'); });
+  $('configScrim').addEventListener('click', event => { if (event.target === $('configScrim')) $('configScrim').classList.remove('open'); });
+  $('filterButton').addEventListener('click', () => $('filterScrim').classList.add('open'));
+  $('closeFilter').addEventListener('click', () => $('filterScrim').classList.remove('open'));
+  $('filterScrim').addEventListener('click', event => { if (event.target === $('filterScrim')) $('filterScrim').classList.remove('open'); });
+  $('filterSettingsLink').addEventListener('click', () => {
+    $('filterScrim').classList.remove('open');
+    $('configScrim').classList.add('open');
+  });
+  $('presetTracking').addEventListener('click', () => { setPreset(0); $('filterScrim').classList.remove('open'); });
+  $('presetOriginal').addEventListener('click', () => { setPreset(1); $('filterScrim').classList.remove('open'); });
+  $('preset90s').addEventListener('click', () => { setPreset(2); $('filterScrim').classList.remove('open'); });
   $('albumButton').addEventListener('click', openAlbum);
   $('closeAlbum').addEventListener('click', () => $('albumScrim').classList.remove('open'));
   $('albumScrim').addEventListener('click', event => { if (event.target === $('albumScrim')) $('albumScrim').classList.remove('open'); });
@@ -775,6 +785,7 @@
   document.querySelectorAll('[data-osd]').forEach(btn => btn.addEventListener('click', () => setOsd(Number(btn.dataset.osd))));
   $('osdEnabled').addEventListener('change', event => { state.osdEnabled = event.target.checked; renderStatus(); syncNativeOsdSettings(); toast(state.osdEnabled ? tr('osdOn') : tr('osdOff')); });
   $('dateEnabled').addEventListener('change', event => { state.dateEnabled = event.target.checked; renderStatus(); syncNativeOsdSettings(); });
+  $('nightVisionEnabled').addEventListener('change', event => setNightVision(event.target.checked));
   $('photoMode').addEventListener('click', () => setMode('photo'));
   $('videoMode').addEventListener('click', () => setMode('video'));
   $('shutterButton').addEventListener('click', () => {
@@ -787,14 +798,13 @@
       } catch (_) { toast('PHOTO CAPTURE FAILED'); }
     }
   });
-  $('flashButton').addEventListener('click', () => setNightVision(!state.nightVision));
+  $('flashButton').addEventListener('click', () => setFlash(!state.flash));
   $('switchButton').addEventListener('click', () => {
     try {
       if (window.AndroidCameraBridge) window.AndroidCameraBridge.switchCamera();
       else toast('CAMERA BRIDGE NOT AVAILABLE');
     } catch (_) { toast('CAMERA SWITCH FAILED'); }
   });
-  $('filterButton').addEventListener('click', () => { $('configScrim').classList.add('open'); toast(tr('filterControls')); });
   let zoomDispatchTimer = null;
   let lastZoomDispatch = 0;
   function dispatchZoom(value) {
@@ -820,22 +830,39 @@
     state.zoom = Number(event.target.value);
     dispatchZoom(state.zoom);
   });
-  $('fpsButton').addEventListener('click', () => {
-    state.fpsMode = state.fpsMode === '60i' ? '30p' : '60i';
-    $('fpsNumber').textContent = state.fpsMode === '60i' ? '60' : '30';
-    $('fpsButton').setAttribute('aria-label', state.fpsMode === '60i' ? tr('scan60') : tr('scan30'));
-    $('scan60').classList.toggle('active', state.fpsMode === '60i');
-    $('scan30').classList.toggle('active', state.fpsMode === '30p');
-    toast(state.fpsMode === '60i' ? tr('scan60') : tr('scan30'));
-  });
-  $('scan60').addEventListener('click', () => { state.fpsMode='60i'; $('fpsNumber').textContent='60'; $('scan60').classList.add('active'); $('scan30').classList.remove('active'); toast(tr('scan60')); });
-  $('scan30').addEventListener('click', () => { state.fpsMode='30p'; $('fpsNumber').textContent='30'; $('scan30').classList.add('active'); $('scan60').classList.remove('active'); toast(tr('scan30')); });
+  // Android WebView pinch gestures use the same CameraX zoom path as the W/T slider.
+  let pinchStartDistance = 0;
+  let pinchStartZoom = 1;
+  const previewNode = $('preview');
+  previewNode.addEventListener('touchstart', event => {
+    if (event.touches.length === 2) {
+      const dx = event.touches[0].clientX - event.touches[1].clientX;
+      const dy = event.touches[0].clientY - event.touches[1].clientY;
+      pinchStartDistance = Math.max(1, Math.hypot(dx, dy));
+      pinchStartZoom = state.zoom;
+    }
+  }, {passive:true});
+  previewNode.addEventListener('touchmove', event => {
+    if (event.touches.length === 2 && pinchStartDistance > 0 && !state.fisheye) {
+      event.preventDefault();
+      const dx = event.touches[0].clientX - event.touches[1].clientX;
+      const dy = event.touches[0].clientY - event.touches[1].clientY;
+      const currentDistance = Math.hypot(dx, dy);
+      state.zoom = Math.max(1, Math.min(state.maxZoom, pinchStartZoom * currentDistance / pinchStartDistance));
+      $('zoomRange').value = String(state.zoom);
+      renderStatus();
+      dispatchZoom(state.zoom);
+    }
+  }, {passive:false});
+  previewNode.addEventListener('touchend', event => { if (event.touches.length < 2) pinchStartDistance = 0; }, {passive:true});
   $('qualityButton').addEventListener('click', () => {
-    state.qualityIndex = (state.qualityIndex + 1) % qualities.length;
-    $('qualityButton').textContent = qualities[state.qualityIndex].label;
-    $('qualityButton').setAttribute('aria-label', tr('qualityPrefix') + qualities[state.qualityIndex].setting);
+    const available = state.qualityAvailable.map((ok,index) => ok ? index : -1).filter(index => index >= 0);
+    if (available.length <= 1) return;
+    const position = available.indexOf(state.qualityIndex);
+    const next = available[(position + 1 + available.length) % available.length];
+    state.qualityIndex = next;
+    renderStatus();
     try { window.AndroidCameraBridge && window.AndroidCameraBridge.setVideoQuality(state.qualityIndex); } catch (_) {}
-    renderStatus(); toast(tr('qualityPrefix') + qualities[state.qualityIndex].setting);
   });
   $('aspectButton').addEventListener('click', () => {
     state.aspect = state.aspect === '4:3' ? '16:9' : '4:3';
@@ -854,22 +881,16 @@
     state.ntscEnabled = event.target.checked;
     syncRealtimeNtscSettings();
   });
-  $('presetClean').addEventListener('click', () => {
-    state.ntscEnabled = false; state.ntscVhsPreset = false; $('ntscEnabled').checked = false;
-    $('presetClean').classList.add('active'); $('presetVhs').classList.remove('active');
-    syncRealtimeNtscSettings();
-  });
-  $('presetVhs').addEventListener('click', () => {
-    state.ntscEnabled = true; state.ntscVhsPreset = true; $('ntscEnabled').checked = true;
-    $('presetVhs').classList.add('active'); $('presetClean').classList.remove('active');
-    syncRealtimeNtscSettings();
+  tuningControls.forEach(([key,id]) => {
+    $(id).addEventListener('input', event => {
+      state.tuning[key] = Number(event.target.value);
+      $(id + 'Value').textContent = String(state.tuning[key]);
+      syncRealtimeNtscSettings();
+    });
   });
   $('resetEffects').addEventListener('click', () => {
-    state.effectStrength = 55; state.ntscEnabled = true; state.ntscVhsPreset = true;
-    $('effectStrength').value = '55'; $('effectStrengthValue').textContent = '55'; $('ntscEnabled').checked = true;
-    $('presetVhs').classList.add('active'); $('presetClean').classList.remove('active');
-    syncRealtimeNtscSettings();
-    toast('EFFECTS RESET');
+    setPreset(1);
+    toast('EFFECTS RESET · ORIGINAL NTSC');
   });
   $('fisheyeEnabled').addEventListener('change', event => {
     const enabled = event.target.checked;
@@ -879,7 +900,6 @@
       toast('NO REAR ULTRA-WIDE CAMERA ID FOUND');
     }
   });
-
   // Bind the native CameraX surface to the actual preview rectangle.
 
   function requestPreviewBounds() {
@@ -942,7 +962,11 @@
 
   renderStatus(); syncNativeOsdSettings(); syncRealtimeNtscSettings(); readBattery(); requestPreviewBounds(); setInterval(() => { renderStatus(); requestPreviewBounds(); }, 1000);
   window.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { $('configScrim').classList.remove('open'); $('albumScrim').classList.remove('open'); }
+    if (event.key === 'Escape') {
+      $('configScrim').classList.remove('open');
+      $('filterScrim').classList.remove('open');
+      $('albumScrim').classList.remove('open');
+    }
     if (event.key === ' ' && $('configScrim').classList.contains('open') === false) {
       event.preventDefault(); $('shutterButton').click();
     }
