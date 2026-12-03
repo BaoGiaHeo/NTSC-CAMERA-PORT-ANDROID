@@ -416,8 +416,8 @@ class MainActivity : ComponentActivity() {
         val thread = HandlerThread("NTSC-Video-OSD").apply { start() }
         overlayThread = thread
         val effect = OverlayEffect(
-            CameraEffect.VIDEO_CAPTURE,
-            0,
+            CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE,
+            4,
             Handler(thread.looper)
         ) { throwable ->
             notifyJs("onNativeError", "Video OSD effect failed: ${throwable.message ?: "unknown error"}")
@@ -425,6 +425,8 @@ class MainActivity : ComponentActivity() {
         effect.setOnDrawListener { frame ->
             val canvas = frame.overlayCanvas
             canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+            if (nightVisionEnabled) canvas.drawColor(Color.argb(58, 192, 239, 176), PorterDuff.Mode.SRC)
+            drawRealtimeNtscOverlay(canvas, frame.size.width, frame.size.height)
             if (outputOsdEnabled) drawVideoOsd(canvas, frame.size.width, frame.size.height)
             true
         }
@@ -436,9 +438,9 @@ class MainActivity : ComponentActivity() {
         if (width <= 0 || height <= 0) return
         val now = Date()
         val typeface = realVhsTypeface
-        val scale = width / 640f
-        val textSize = (19f * scale).coerceAtLeast(10f)
-        val margin = 28f * scale
+        val scale = min(width / 640f, height / 480f).coerceAtLeast(0.65f)
+        val textSize = 31f * scale
+        val margin = width * 0.055f
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             this.textSize = textSize
