@@ -475,7 +475,21 @@
     $('tapeStatus').textContent = `${tapeLabel()} · ${state.recording ? tr('recording') : tr('standby')}`;
     $('nightSetting').textContent = state.nightVision ? tr('nightOn') : tr('nightOff');
     $('qualitySetting').textContent = qualities[state.qualityIndex].setting;
-    $('stateReadout').textContent = `OSD ${state.osd} · ${tapeLabel()} · ${state.zoom.toFixed(1)}X`;
+    const zoomLabel = state.fisheye ? (window.__fisheyeEquivalent || 0.5).toFixed(1) + 'X FISH' : state.zoom.toFixed(1) + 'X';
+    $('stateReadout').textContent = 'OSD ' + state.osd + ' · ' + tapeLabel() + ' · ' + zoomLabel;
+    $('liveOsd').hidden = !state.osdEnabled;
+    $('liveOsdFull').hidden = state.osd !== 1;
+    $('liveTapeBlock').hidden = state.osd !== 1;
+    $('liveZoomBar').hidden = state.osd !== 2;
+    $('liveDateBlock').hidden = !state.dateEnabled;
+    $('liveTape').textContent = tapeLabel();
+    $('liveTimer').textContent = timer;
+    $('liveDate').textContent = date;
+    $('liveTime').textContent = time;
+    $('liveBatteryFill').style.width = state.battery == null ? '70%' : state.battery + '%';
+    $('zoomRange').disabled = state.fisheye;
+    $('zoomRange').max = String(state.maxZoom);
+    $('zoomRange').value = String(state.zoom);
     $('osdSample1').style.opacity = state.osd === 1 ? '1' : '.55';
     $('osdSample2').style.opacity = state.osd === 2 ? '1' : '.55';
   }
