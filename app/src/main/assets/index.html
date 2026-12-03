@@ -606,6 +606,12 @@
   });
   $('scan60').addEventListener('click', () => { state.fpsMode='60i'; $('fpsNumber').textContent='60'; $('scan60').classList.add('active'); $('scan30').classList.remove('active'); toast(tr('scan60')); });
   $('scan30').addEventListener('click', () => { state.fpsMode='30p'; $('fpsNumber').textContent='30'; $('scan30').classList.add('active'); $('scan60').classList.remove('active'); toast(tr('scan30')); });
+  const sliderSettingsButton = $('sliderButton');
+  if (sliderSettingsButton) sliderSettingsButton.addEventListener('click', () => {
+    $('configScrim').classList.add('open');
+    $('effectStrength').focus();
+    toast('NTSC FILTER CONTROLS');
+  });
   $('qualityButton').addEventListener('click', () => {
     state.qualityIndex = (state.qualityIndex + 1) % qualities.length;
     $('qualityButton').textContent = qualities[state.qualityIndex].label;
