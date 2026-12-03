@@ -221,7 +221,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
             fisheyeCandidate = candidates.minByOrNull { it.equivalent35mm }
-            fisheyeEquivalent = fisheyeCandidate?.equivalent35mm?.let { (it / 24.0).coerceIn(0.45, 0.75) } ?: 0.5
+            fisheyeEquivalent = fisheyeCandidate?.equivalent35mm?.let { if (it <= 15.0) 0.5 else 0.6 } ?: 0.5
         } catch (_: Exception) {
             fisheyeCandidate = null
         }
@@ -275,12 +275,13 @@ class MainActivity : ComponentActivity() {
             val selector = selectedCameraSelector()
             val physicalId = if (fisheyeEnabled) fisheyeCandidate?.physicalId else null
             val resolution = resolutionSelector()
-            val previewBuilder = Preview.Builder().setResolutionSelector(resolution)
-            val imageBuilder = ImageCapture.Builder()
+            val rotation = previewView.display?.rotation ?: android.view.Surface.ROTATION_0
+            val previewBuilder = Preview.Builder().setTargetRotation(rotation).setResolutionSelector(resolution)
+            val imageBuilder = ImageCapture.Builder().setTargetRotation(rotation)
                 .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
                 .setResolutionSelector(resolution)
             val recorder = Recorder.Builder().setQualitySelector(qualitySelector(qualityIndex)).build()
-            val videoBuilder = VideoCapture.Builder(recorder)
+            val videoBuilder = VideoCapture.Builder(recorder).setTargetRotation(rotation)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && !physicalId.isNullOrBlank()) {
                 Camera2Interop.Extender(previewBuilder).setPhysicalCameraId(physicalId)
                 Camera2Interop.Extender(imageBuilder).setPhysicalCameraId(physicalId)
@@ -392,7 +393,7 @@ class MainActivity : ComponentActivity() {
                         bitmap.recycle()
                         temp.delete()
                         notifyJs("onNativePhotoSaved", "saved")
-                    } catch (error: Exception) {
+                    } catch (error: Throwable) {
                         temp.delete()
                         notifyJs("onNativeError", "Photo processing failed: \${error.message ?: "unknown error"}")
                     }
