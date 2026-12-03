@@ -504,6 +504,60 @@ class MainActivity : ComponentActivity() {
         outputDateEnabled = includeDate
     }
 
+    private fun updateRealtimeNtsc(enabled: Boolean, strength: Int, vhsPreset: Boolean) {
+        ntscRealtimeEnabled = enabled
+        ntscRealtimeStrength = strength.coerceIn(0, 100)
+        ntscRealtimeVhsPreset = vhsPreset
+    }
+
+    private fun drawRealtimeNtscOverlay(canvas: Canvas, width: Int, height: Int) {
+        if (!ntscRealtimeEnabled || width <= 0 || height <= 0) return
+        val intensity = ntscRealtimeStrength.coerceIn(0, 100) / 100f
+        if (intensity <= 0f) return
+
+        val frame = overlayFrameNumber.incrementAndGet()
+        val step = max(3, height / 180)
+        val lineHeight = max(1f, height / 720f)
+        val scanlinePaint = Paint().apply {
+            color = Color.argb((12 + 34 * intensity).toInt(), 0, 0, 0)
+            style = Paint.Style.FILL
+        }
+        var y = 0
+        while (y < height) {
+            canvas.drawRect(0f, y.toFloat(), width.toFloat(), y + lineHeight, scanlinePaint)
+            y += step
+        }
+
+        if (ntscRealtimeVhsPreset) {
+            val bandY = ((frame * 7L) % height).toFloat()
+            val redBand = Paint().apply {
+                color = Color.argb((18 * intensity).toInt(), 255, 72, 104)
+            }
+            val blueBand = Paint().apply {
+                color = Color.argb((16 * intensity).toInt(), 74, 142, 255)
+            }
+            canvas.drawRect(0f, bandY, width.toFloat(), bandY + max(2f, height * 0.004f), redBand)
+            val secondY = (bandY + height * 0.017f) % height
+            canvas.drawRect(0f, secondY, width.toFloat(), secondY + max(2f, height * 0.003f), blueBand)
+        }
+
+        val baseCount = if (ntscRealtimeVhsPreset) 25 else 10
+        val noiseCount = (6 + intensity * baseCount).toInt()
+        val noisePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+        for (i in 0 until noiseCount) {
+            val seed = (frame * 1103515245L + i * 12345L + 0x4E545343L) and Long.MAX_VALUE
+            val x = (seed % width).toFloat()
+            val row = ((seed / width) % height).toFloat()
+            val streak = max(2f, width * (0.004f + (seed % 17L).toFloat() / 6000f))
+            noisePaint.color = when (i % 3) {
+                0 -> Color.argb((intensity * 44).toInt(), 245, 245, 238)
+                1 -> Color.argb((intensity * 23).toInt(), 255, 62, 96)
+                else -> Color.argb((intensity * 21).toInt(), 58, 145, 255)
+            }
+            canvas.drawRect(x, row, min(width.toFloat(), x + streak), row + lineHeight, noisePaint)
+        }
+    }
+
     private fun takePhoto(flags: Int, tapeSpeed: Int, strength: Float, useOsd: Boolean, osdStyle: Int, useDate: Boolean) {
         val capture = imageCapture ?: run { notifyJs("onNativeError", "Camera is not ready"); return }
         val temp = File.createTempFile("ntsc_photo_", ".jpg", cacheDir)
