@@ -126,6 +126,11 @@ jobs:
             -o "$RUNNER_TEMP/ntsc-source/app/src/main/jniLibs" build --release
           find "$RUNNER_TEMP/ntsc-source/app/src/main/jniLibs" -name 'libntsc_android.so' -print -exec test -s {} \;
 
+      - name: Set up compatible Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.11.1'
+
       - name: Build Android APK
         run: |
           cd "$RUNNER_TEMP/ntsc-source"
