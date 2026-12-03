@@ -501,7 +501,7 @@ class MainActivity : ComponentActivity() {
             CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE,
             processor.executor,
             processor,
-            java.util.function.Consumer { t: Throwable ->
+            androidx.core.util.Consumer { t: Throwable ->
                 notifyJs("onNativeError", "VHS effect failed: ${t.message ?: t.javaClass.simpleName}")
             }
         ) {}
