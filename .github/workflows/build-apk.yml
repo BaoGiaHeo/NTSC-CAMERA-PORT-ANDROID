@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Android APK 1.3.1
+    name: Build Android APK 1.3.2
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -72,6 +72,7 @@ jobs:
           fetch_file "app/src/main/assets/fonts/REAL-VHS-FONT-LICENSE.txt"
           fetch_file "app/src/main/java/com/ntsc/camera/MainActivity.kt"
           fetch_file "app/src/main/java/com/ntsc/camera/NativeNtsc.java"
+          fetch_file "app/src/main/java/com/ntsc/camera/VhsSurfaceProcessor.kt"
           fetch_file "app/src/main/res/values/styles.xml"
           fetch_file "app/src/main/res/values/colors.xml"
           fetch_file "app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml"
@@ -136,7 +137,7 @@ jobs:
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: ntsc-camera-port-android-1.3.1-debug
+          name: ntsc-camera-port-android-1.3.2-debug
           path: ${{ runner.temp }}/ntsc-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 90
