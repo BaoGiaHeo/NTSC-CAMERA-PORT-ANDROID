@@ -202,8 +202,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         root.addView(previewView, FrameLayout.LayoutParams(1, 1))
-        root.addView(nightTint, FrameLayout.LayoutParams(1, 1))
         root.addView(webView, FrameLayout.LayoutParams(-1, -1))
+        root.addView(nightTint, FrameLayout.LayoutParams(1, 1))
         setContentView(root)
         webView.loadUrl("file:///android_asset/index.html")
     }
@@ -287,6 +287,10 @@ class MainActivity : ComponentActivity() {
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return
         try {
             provider.unbindAll()
+            camera = null
+            imageCapture = null
+            videoCapture = null
+            releaseVideoOsdEffect()
             val selector = selectedCameraSelector()
             val physicalId = if (fisheyeEnabled) fisheyeCandidate?.physicalId else null
             val resolution = resolutionSelector()
@@ -401,15 +405,18 @@ class MainActivity : ComponentActivity() {
             return
         }
         val previous = lensFacing
+        val previousFisheye = fisheyeEnabled
         if (fisheyeEnabled) fisheyeEnabled = false
         lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) CameraSelector.LENS_FACING_FRONT else CameraSelector.LENS_FACING_BACK
-        try {
-            bindCamera()
-            notifyJs("onNativeCameraSwitched", if (lensFacing == CameraSelector.LENS_FACING_FRONT) "front" else "back")
-        } catch (error: Throwable) {
+        bindCamera()
+        if (camera == null) {
             lensFacing = previous
-            notifyJs("onNativeError", "Camera switch failed: " + (error.message ?: "unsupported"))
+            fisheyeEnabled = previousFisheye
+            bindCamera()
+            notifyJs("onNativeError", "Camera switch failed; previous camera restored")
+            return
         }
+        notifyJs("onNativeCameraSwitched", if (lensFacing == CameraSelector.LENS_FACING_FRONT) "front" else "back")
     }
 
     private fun setFisheye(enabled: Boolean): Boolean {
@@ -420,14 +427,14 @@ class MainActivity : ComponentActivity() {
         if (enabled && (fisheyeCandidate == null || lensFacing != CameraSelector.LENS_FACING_BACK)) return false
         val previous = fisheyeEnabled
         fisheyeEnabled = enabled
-        try {
-            bindCamera()
-            return true
-        } catch (error: Throwable) {
+        bindCamera()
+        if (camera == null) {
             fisheyeEnabled = previous
-            notifyJs("onNativeError", "Fisheye switch failed: " + (error.message ?: "unsupported"))
+            bindCamera()
+            notifyJs("onNativeError", "Ultra-wide lens unavailable; restored previous camera")
             return false
         }
+        return true
     }
 
     private fun setNightVision(enabled: Boolean) {
@@ -447,7 +454,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun updateNightTint() { nightTint.visibility = View.GONE }
+    private fun updateNightTint() {
+        nightTint.setBackgroundColor(Color.rgb(194, 239, 176))
+        nightTint.alpha = if (nightVisionEnabled) 0.30f else 0f
+        nightTint.visibility = if (nightVisionEnabled) View.VISIBLE else View.GONE
+    }
 
     private fun setAspect(ratio: String) {
         if (activeRecording != null) {
@@ -472,8 +483,15 @@ class MainActivity : ComponentActivity() {
         catch (error: Throwable) { notifyJs("onNativeError", "Video quality update failed: " + (error.message ?: "unsupported")) }
     }
 
+    private fun releaseVideoOsdEffect() {
+        try { videoOsdEffect?.clearOnDrawListener() } catch (_: Throwable) {}
+        try { videoOsdEffect?.close() } catch (_: Throwable) {}
+        videoOsdEffect = null
+        try { overlayThread?.quitSafely() } catch (_: Throwable) {}
+        overlayThread = null
+    }
+
     private fun ensureVideoOsdEffect(): OverlayEffect {
-        videoOsdEffect?.let { return it }
         val thread = HandlerThread("NTSC-Video-OSD").apply { start() }
         overlayThread = thread
         val effect = OverlayEffect(
@@ -500,8 +518,8 @@ class MainActivity : ComponentActivity() {
         val now = Date()
         val typeface = realVhsTypeface
         val scale = min(width / 640f, height / 480f).coerceAtLeast(0.1f)
-        val textSize = max(8f, 31f * scale)
-        val margin = min(width * 0.09f, height * 0.15f)
+        val textSize = max(12f, 42f * scale)
+        val margin = min(width * 0.095f, height * 0.145f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
             this.textSize = textSize
@@ -549,7 +567,7 @@ class MainActivity : ComponentActivity() {
             canvas.drawText("W", margin, y, paint)
             paint.strokeWidth = max(2f, 3f * scale)
             val left = margin + textSize
-            val right = width * 0.36f
+            val right = width * 0.47f
             canvas.drawLine(left, y - textSize * 0.35f, right, y - textSize * 0.35f, paint)
             canvas.drawCircle(left + (right - left) * 0.58f, y - textSize * 0.35f, max(3f, textSize * 0.19f), paint)
             paint.strokeWidth = 1f
@@ -669,6 +687,8 @@ class MainActivity : ComponentActivity() {
             rgba[p++] = 0xFF.toByte()
         }
         val processed = NativeNtsc.processRgba(rgba, scaled.width, scaled.height, 0, flags, tapeSpeed, strength)
+            ?: throw IllegalStateException("NTSC engine returned no frame")
+        if (processed.size != rgba.size) throw IllegalStateException("NTSC engine returned an incomplete frame")
         val outputPixels = IntArray(pixels.size)
         p = 0
         for (i in outputPixels.indices) {
@@ -968,9 +988,7 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         activeRecording?.stop()
         cameraProvider?.unbindAll()
-        videoOsdEffect?.clearOnDrawListener()
-        videoOsdEffect?.close()
-        overlayThread?.quitSafely()
+        releaseVideoOsdEffect()
         cameraExecutor.shutdown()
         if (::webView.isInitialized) {
             webView.removeJavascriptInterface("AndroidCameraBridge")
