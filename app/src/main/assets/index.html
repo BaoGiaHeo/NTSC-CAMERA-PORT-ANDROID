@@ -262,7 +262,7 @@
 
   /* Let the native CameraX surface show through the central preview cutout. */
   html, body, .app-shell, .preview-zone, .preview-shell { background:transparent !important; }
-  #preview { background:transparent !important; }
+  #preview { background:transparent !important; touch-action:none; }
 </style>
 </head>
 <body>
@@ -908,6 +908,17 @@
     const rect = preview.getBoundingClientRect();
     window.AndroidCameraBridge.setPreviewBounds(rect.left, rect.top, rect.width, rect.height);
   }
+  window.onNativeQualityInfo = (payload) => {
+    const parts = String(payload).split(',');
+    state.qualityAvailable = parts.slice(0,3).map(value => value === 'true');
+    const selected = Number(parts[3]);
+    if (Number.isInteger(selected) && selected >= 0 && selected <= 2) state.qualityIndex = selected;
+    renderStatus();
+  };
+  window.onNativeFlashChanged = (enabled) => {
+    state.flash = String(enabled) === 'true';
+    renderStatus();
+  };
   window.onNativeZoomInfo = (payload) => {
     const parts = String(payload).split(',').map(Number);
     if (parts.length >= 2 && Number.isFinite(parts[0])) state.maxZoom = Math.min(24, Math.max(1, parts[0]));
@@ -960,7 +971,7 @@
   window.addEventListener('resize', requestPreviewBounds);
   window.addEventListener('orientationchange', () => setTimeout(requestPreviewBounds, 100));
 
-  renderStatus(); syncNativeOsdSettings(); syncRealtimeNtscSettings(); readBattery(); requestPreviewBounds(); setInterval(() => { renderStatus(); requestPreviewBounds(); }, 1000);
+  syncTuningControls(); renderStatus(); syncNativeOsdSettings(); syncRealtimeNtscSettings(); readBattery(); requestPreviewBounds(); setInterval(() => { renderStatus(); requestPreviewBounds(); }, 1000);
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
       $('configScrim').classList.remove('open');
