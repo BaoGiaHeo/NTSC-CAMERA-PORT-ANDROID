@@ -19,11 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Check out source branch
-        uses: actions/checkout@v4
-        with:
-          ref: main
-
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
@@ -41,16 +36,48 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Download source files from this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ntsc-source"
+          cd "$RUNNER_TEMP/ntsc-source"
+
+          fetch_file() {
+            local path="$1"
+            mkdir -p "$(dirname "$path")"
+            gh api "repos/$REPOSITORY/contents/$path?ref=$SOURCE_SHA" --jq '.content' \
+              | tr -d '\n' \
+              | base64 --decode > "$path"
+            test -s "$path"
+            echo "Downloaded $path"
+          }
+
+          fetch_file "build.gradle.kts"
+          fetch_file "settings.gradle.kts"
+          fetch_file "gradle.properties"
+          fetch_file "app/build.gradle.kts"
+          fetch_file "app/proguard-rules.pro"
+          fetch_file "app/src/main/AndroidManifest.xml"
+          fetch_file "app/src/main/assets/index.html"
+          fetch_file "app/src/main/java/com/ntsc/camera/MainActivity.kt"
+          fetch_file "app/src/main/res/values/styles.xml"
+
       - name: Build debug APK
-        run: gradle --no-daemon --stacktrace :app:assembleDebug
+        run: |
+          cd "$RUNNER_TEMP/ntsc-source"
+          gradle --no-daemon --stacktrace :app:assembleDebug
 
       - name: Verify APK output
-        run: test -s app/build/outputs/apk/debug/app-debug.apk
+        run: test -s "$RUNNER_TEMP/ntsc-source/app/build/outputs/apk/debug/app-debug.apk"
 
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
           name: ntsc-camera-port-android-1.0.0-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ runner.temp }}/ntsc-source/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 90
