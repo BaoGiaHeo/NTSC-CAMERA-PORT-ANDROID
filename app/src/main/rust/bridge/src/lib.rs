@@ -2,7 +2,7 @@ use std::{panic::catch_unwind, ptr};
 
 use jni::{
     objects::{JByteArray, JClass, JFloatArray},
-    sys::{jbyteArray, jfloatArray, jint, jfloat},
+    sys::{jbyteArray, jint, jfloat},
     JNIEnv,
 };
 use ntsc_rs::{
