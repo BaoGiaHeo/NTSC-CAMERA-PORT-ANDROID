@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#050505">
 <meta name="color-scheme" content="dark">
-<title>NTSC CAMERA PORT ANDROID · 1.0.0</title>
+<title>NTSC CAMERA PORT ANDROID · 1.2.0</title>
 <style>
   :root {
     --bg: #050505;
@@ -30,11 +30,12 @@
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(--bg); color:var(--white); }
   body { font-family: Arial, Helvetica, sans-serif; touch-action: manipulation; }
+  @font-face { font-family: RealVHS; src: url("fonts/RealVhsFontRegular.ttf") format("truetype"); font-display: swap; }
   button { color:inherit; font:inherit; border:0; cursor:pointer; user-select:none; }
   button:focus-visible, input:focus-visible { outline:2px solid var(--blue); outline-offset:3px; }
   .app-shell {
     position:relative; width:100vw; height:100vmin; overflow:hidden; background:var(--bg);
-    display:grid; grid-template-columns:16% 5% 58% 6% 5% 10%;
+    display:grid; grid-template-columns:16% 70% 5% 9%;
     isolation:isolate;
   }
   .left-rail, .right-rail {
@@ -43,7 +44,7 @@
     border-color:#252529; border-style:solid;
   }
   .left-rail { border-width:0 1px 0 0; padding:4.2vmin 13% 4vmin 20%; display:flex; flex-direction:column; align-items:center; }
-  .right-rail { grid-column:6; border-width:0 0 0 1px; padding:3vmin 10% 3vmin 9%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--control-gap); }
+  .right-rail { grid-column:4; border-width:0 0 0 1px; padding:3vmin 10% 3vmin 9%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:var(--control-gap); }
   .brand-mark {
     width:54%; height:5.5vmin; min-height:18px; max-height:44px; border-radius:5px;
     background:linear-gradient(180deg,#c7c7c7,#858589); box-shadow:inset 0 1px 1px #fff8,0 3px 8px #000a;
@@ -83,7 +84,7 @@
     -webkit-appearance:none; width:13px; height:13px; border-radius:50%; background:#f3f3ef; border:2px solid #333;
     box-shadow:0 1px 4px #000;
   }
-  .preview-zone { grid-column:3; min-width:0; min-height:0; display:flex; align-items:center; justify-content:center; padding:3vmin 0; background:#080808; }
+  .preview-zone { grid-column:2; min-width:0; min-height:0; display:flex; align-items:center; justify-content:center; padding:3vmin 0; background:#080808; }
   .preview-shell {
     width:100%; height:94%; display:flex; align-items:center; justify-content:center;
     border-radius:clamp(12px,2.2vmin,28px); background:linear-gradient(145deg,#101012,#050505 48%,#151517);
@@ -91,15 +92,24 @@
     padding:2.2%;
   }
   #preview {
+    position:relative; overflow:hidden;
     width:min(100%, calc(88vmin * 4 / 3)); max-height:88vmin; aspect-ratio:4 / 3;
-    border-radius:clamp(3px,.7vmin,9px); background:#1b1b1b; border:1px solid #28282a;
+    border-radius:clamp(3px,.7vmin,9px); background:transparent; border:1px solid #28282a;
     box-shadow:inset 0 0 36px #0008; transition:background .2s ease, box-shadow .2s ease;
   }
-  #preview.night-vision {
-    background:#d3eacb;
-    box-shadow:inset 0 0 48px rgba(64,110,58,.16), 0 0 34px rgba(174,224,153,.18);
-  }
-  .tool-rail { grid-column:5; height:100%; min-width:0; padding:5.5vmin 8% 5vmin; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.35vmin; background:#090909; }
+  #preview.night-vision::after { content:""; position:absolute; inset:0; pointer-events:none; z-index:2; background:rgba(190,238,174,.30); mix-blend-mode:screen; }
+  .live-osd { position:absolute; inset:0; z-index:3; pointer-events:none; color:#f8f8f5; font-family:RealVHS,ui-monospace,monospace; font-size:clamp(8px,1.2vmin,14px); line-height:1.12; letter-spacing:.015em; text-shadow:1px 1px 2px #000,0 0 4px #000; }
+  .live-osd[hidden] { display:none; }
+  .live-osd .osd-tl { position:absolute; left:5.5%; top:5.5%; }
+  .live-osd .osd-tr { position:absolute; right:5.5%; top:5.5%; text-align:right; }
+  .live-osd .osd-br { position:absolute; right:5.5%; bottom:5.5%; text-align:right; }
+  .live-osd .tbc { color:#b9ebb0; }
+  .live-osd .live-zoom { position:absolute; left:5.5%; top:29%; width:29%; display:flex; align-items:center; gap:5px; }
+  .live-osd .zoom-line { height:3px; flex:1; background:#eee; position:relative; }
+  .live-osd .zoom-line::after { content:""; position:absolute; left:58%; top:-2px; width:7px; height:7px; border-radius:50%; background:#fff; }
+  .live-battery { display:inline-block; width:18px; height:8px; border:1px solid currentColor; margin-left:4px; padding:1px; vertical-align:middle; }
+  .live-battery-fill { display:block; height:100%; width:70%; background:currentColor; }
+  .tool-rail { grid-column:3; height:100%; min-width:0; padding:5.5vmin 8% 5vmin; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1.35vmin; background:#090909; }
   .pill-button {
     width:76%; min-width:28px; border-radius:999px; border:2px solid #3a3a3e;
     background:linear-gradient(180deg,#090909,#020202); box-shadow:inset 0 1px 2px #fff08,0 3px 6px #000b;
@@ -182,7 +192,7 @@
   .osd-demo-wrap { margin-top:15px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .osd-demo-card { border:1px solid #45454a; border-radius:10px; padding:9px; background:#0c0c0d; }
   .osd-demo-title { color:#a5a5aa; font-size:9px; letter-spacing:.13em; font-weight:900; margin-bottom:7px; }
-  .osd-sample { height:clamp(100px,20vmin,165px); aspect-ratio:4/3; max-width:100%; margin:auto; position:relative; background:#000; color:#fff; font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-size:clamp(8px,1.1vmin,11px); line-height:1.18; font-weight:700; letter-spacing:.01em; }
+  .osd-sample { font-family:RealVHS,ui-monospace,monospace; height:clamp(100px,20vmin,165px); aspect-ratio:4/3; max-width:100%; margin:auto; position:relative; background:#000; color:#fff; font-family:ui-monospace, SFMono-Regular, Consolas, monospace; font-size:clamp(8px,1.1vmin,11px); line-height:1.18; font-weight:700; letter-spacing:.01em; }
   .osd-top-left { position:absolute; top:7%; left:7%; }
   .osd-top-right { position:absolute; top:7%; right:7%; text-align:right; }
   .osd-bottom-right { position:absolute; bottom:7%; right:7%; text-align:right; }
@@ -232,14 +242,21 @@
     </div>
     <div class="zoom-capsule" aria-label="Zoom T đến W">
       <span>T</span>
-      <div class="zoom-track-wrap"><input id="zoomRange" class="zoom-range" type="range" min="1" max="4" step=".1" value="1" aria-label="Zoom" data-i18n-aria="zoom"></div>
+      <div class="zoom-track-wrap"><input id="zoomRange" class="zoom-range" type="range" min="1" max="24" step=".1" value="1" aria-label="Zoom" data-i18n-aria="zoom"></div>
       <div class="zoom-divider"></div>
       <span>W</span>
     </div>
   </aside>
 
   <section class="preview-zone" aria-label="Vùng camera preview để trống" data-i18n-aria="preview">
-    <div class="preview-shell"><div id="preview" aria-label="Camera preview 4:3 trống"></div></div>
+    <div class="preview-shell"><div id="preview" aria-label="Camera preview 4:3">
+      <div class="live-osd" id="liveOsd">
+        <div class="osd-tl" id="liveOsdFull"><span>▣</span><span class="live-battery"><i class="live-battery-fill" id="liveBatteryFill"></i></span><br><span class="tbc">TBC</span></div>
+        <div class="osd-tr" id="liveTapeBlock"><span id="liveTape">LP</span><br><span id="liveTimer">0:00:00</span></div>
+        <div class="live-zoom" id="liveZoomBar" hidden><span>W</span><i class="zoom-line"></i><span>T</span></div>
+        <div class="osd-br" id="liveDateBlock"><span id="liveDate">DEC 3 ’26</span><br><span id="liveTime">PM 2:59</span></div>
+      </div>
+    </div></div>
   </section>
 
   <nav class="tool-rail" aria-label="Cài đặt nhanh" data-i18n-aria="quickSettings">
@@ -308,6 +325,12 @@
     <div class="setting-row"><span class="setting-name" data-i18n="tapeStatusLabel">VIDEO TAPE STATUS</span><span class="setting-value" id="tapeStatus">LP · STANDBY</span></div>
     <div class="setting-row"><span class="setting-name" data-i18n="videoScan">VIDEO SCAN</span><div class="inline-options"><button class="option active" id="scan60">60I / 30 FPS</button><button class="option" id="scan30">30P</button></div></div>
     <div class="setting-row"><span class="setting-name" data-i18n="videoQuality">VIDEO QUALITY</span><span class="setting-value" id="qualitySetting">480P · HD</span></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="ntscEngine">NTSC / VHS ENGINE</span><input class="switch" id="ntscEnabled" type="checkbox" checked></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="effectIntensity">EFFECT INTENSITY</span><span class="setting-value"><span id="effectStrengthValue">55</span>%</span></div>
+    <div class="setting-row"><input id="effectStrength" type="range" min="0" max="100" value="55" step="1" style="width:100%;accent-color:#f5c518"></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="effectPreset">EFFECT PRESET</span><div class="inline-options"><button class="option active" id="presetVhs" data-i18n="vhs">VHS</button><button class="option" id="presetClean" data-i18n="clean">CLEAN</button><button class="option" id="resetEffects" data-i18n="reset">RESET</button></div></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="fisheye">FISHEYE / ULTRA-WIDE</span><input class="switch" id="fisheyeEnabled" type="checkbox"></div>
+    <div class="setting-row"><span class="setting-name" data-i18n="ultraWideId">ULTRA-WIDE CAMERA ID</span><span class="setting-value" id="fisheyeStatus">SCANNING…</span></div>
     <div class="setting-row"><span class="setting-name" data-i18n="nightVision">NIGHT VISION</span><span class="setting-value" id="nightSetting">OFF</span></div>
     <div class="setting-row"><label class="setting-name" for="languageSelect" data-i18n="language">LANGUAGE</label><select class="language-select" id="languageSelect" aria-label="Language" data-i18n-aria="language"><option value="vi">Tiếng Việt</option><option value="en">English</option><option value="ja">日本語</option></select></div>
     <div class="setting-row"><span class="setting-name" data-i18n="author">AUTHOR</span><span class="setting-value">baoaka06</span></div>
@@ -322,7 +345,7 @@
         <div class="osd-bottom-right"><span id="sampleDate2">DEC 3 '26</span><br><span id="sampleTime2">PM 2:59</span></div>
       </div></div>
     </div>
-    <p class="fine-print" data-i18n="scopeNote">Vùng preview chính luôn để trống để gắn camera stream sau. Các bản OSD ở đây chỉ là mẫu bố cục. Trong bản Android hoàn chỉnh, OSD được bật sẽ phải được ghép vào luồng xuất ảnh/video; trạng thái giao diện này chưa tự ghi hiệu ứng vào tệp media.</p>
+    <p class="fine-print" data-i18n="scopeNote">Preview lấy hình từ CameraX. NTSC xử lý ảnh chụp; OSD được ghép vào ảnh. Video MP4 hiện ghi trực tiếp từ CameraX, chưa burn OSD/NTSC vào video.</p>
     <p class="fine-print" data-i18n="licenseNote">Chỉ sử dụng cá nhân, phi thương mại. Không được bán ứng dụng, sử dụng ứng dụng cho mục đích thương mại, phát hành lại như sản phẩm của riêng bạn hoặc xóa ghi công tác giả.</p>
   </section>
 </div>
@@ -334,7 +357,7 @@
   const $ = (id) => document.getElementById(id);
   const i18n = {
     vi: {
-      railLeft:'Công cụ bên trái', preview:'Vùng xem trước để trống', quickSettings:'Cài đặt nhanh', cameraControls:'Điều khiển camera',
+      railLeft:'Công cụ bên trái', preview:'Xem trước camera', quickSettings:'Cài đặt nhanh', cameraControls:'Điều khiển camera',
       config:'CẤU HÌNH', import:'NHẬP', switch:'ĐỔI CAMERA', flash:'ĐÈN / NIGHT VISION', modes:'CHẾ ĐỘ', filter:'BỘ LỌC', openSettings:'MỞ CÀI ĐẶT', importVideo:'NHẬP VIDEO', zoom:'ZOOM', aspect:'TỶ LỆ 4:3', switchCamera:'ĐỔI CAMERA', nightToggle:'BẬT / TẮT NIGHT VISION', takePhoto:'CHỤP ẢNH', filterControls:'MỞ ĐIỀU KHIỂN BỘ LỌC',
       dialogTitle:'CÀI ĐẶT CAMERA / OSD', close:'Đóng', osdOutput:'HIỂN THỊ OSD', osdStyle:'KIỂU OSD', osd2Zoom:'THANH ZOOM OSD 2', lockedPosition:'VỊ TRÍ CỐ ĐỊNH', dateStamp:'DẤU NGÀY / GIỜ',
       batteryIndicator:'PIN THIẾT BỊ', tapeStatusLabel:'TRẠNG THÁI BĂNG', videoScan:'QUÉT VIDEO', videoQuality:'CHẤT LƯỢNG VIDEO', nightVision:'NHÌN ĐÊM', language:'NGÔN NGỮ', author:'TÁC GIẢ',
@@ -346,37 +369,37 @@
       recordStarted:'SP · BẮT ĐẦU QUAY', recordStopped:'DỪNG QUAY · {time}', nightEnabled:'NIGHT VISION · XANH NHẠT', nightDisabled:'ĐÃ TẮT NIGHT VISION',
       frontCamera:'CAMERA TRƯỚC', rearCamera:'CAMERA SAU', importPrefix:'ĐÃ CHỌN · ', filterControls:'ĐIỀU KHIỂN BỘ LỌC NTSC',
       osdOn:'ĐÃ BẬT OSD', osdOff:'ĐÃ TẮT OSD', scan60:'60I · 30 FPS', scan30:'30P · 30 FPS', aspectLocked:'TỶ LỆ PREVIEW · KHÓA 4:3',
-      qualityPrefix:'ĐỘ PHÂN GIẢI · ',
+      qualityPrefix:'ĐỘ PHÂN GIẢI · ', ntscEngine:'BỘ MÁY NTSC / VHS', effectIntensity:'CƯỜNG ĐỘ HIỆU ỨNG', effectPreset:'KIỂU HIỆU ỨNG', vhs:'VHS', clean:'SẠCH', reset:'ĐẶT LẠI', fisheye:'MẮT CÁ / SIÊU RỘNG', ultraWideId:'ID CAMERA SIÊU RỘNG',
     },
     en: {
-      railLeft:'Left controls', preview:'Blank preview area', quickSettings:'Quick settings', cameraControls:'Camera controls',
+      railLeft:'Left controls', preview:'Camera preview', quickSettings:'Quick settings', cameraControls:'Camera controls',
       config:'CONFIG', import:'IMPORT', switch:'SWITCH', flash:'FLASH / NIGHT VISION', modes:'MODES', filter:'FILTER', openSettings:'OPEN SETTINGS', importVideo:'IMPORT VIDEO', zoom:'ZOOM', aspect:'4:3 ASPECT', switchCamera:'SWITCH CAMERA', nightToggle:'TOGGLE NIGHT VISION', takePhoto:'TAKE PHOTO', filterControls:'OPEN FILTER CONTROLS',
       dialogTitle:'CAMERA CONFIG / OSD', close:'Close', osdOutput:'OSD OUTPUT', osdStyle:'OSD STYLE', osd2Zoom:'OSD 2 ZOOM BAR', lockedPosition:'LOCKED POSITION', dateStamp:'DATE / TIME STAMP',
       batteryIndicator:'DEVICE BATTERY', tapeStatusLabel:'VIDEO TAPE STATUS', videoScan:'VIDEO SCAN', videoQuality:'VIDEO QUALITY', nightVision:'NIGHT VISION', language:'LANGUAGE', author:'AUTHOR',
       osd1Full:'OSD 1 · FULL STATUS', osd2DateZoom:'OSD 2 · DATE / TIME + LOCKED ZOOM',
-      scopeNote:'The main preview is intentionally blank for a future camera stream. The two OSD panels are layout samples only. This UI build does not burn OSD or effects into photo/video files.',
+      scopeNote:'The preview uses CameraX. NTSC is applied to captured photos and OSD is composited into photos. MP4 is recorded by CameraX; video OSD and NTSC video rendering are not yet burned into the MP4.',
       licenseNote:'PERSONAL, NON-COMMERCIAL USE ONLY. Do not sell, commercially exploit, re-release as your own product, or remove the author credit for baoaka06.',
       readingBattery:'READING BATTERY…', unavailable:'UNAVAILABLE', standby:'STANDBY', recording:'RECORDING', nightOn:'ON · PALE GREEN', nightOff:'OFF',
       photoMode:'PHOTO MODE', videoMode:'VIDEO MODE', photo:'PHOTO', video:'VIDEO', startVideo:'START VIDEO RECORDING', stopVideo:'STOP VIDEO RECORDING', cameraPreviewMissing:'CAMERA PREVIEW NOT CONNECTED',
       recordStarted:'SP · RECORDING', recordStopped:'RECORD STOP · {time}', nightEnabled:'NIGHT VISION · PALE GREEN', nightDisabled:'NIGHT VISION OFF',
       frontCamera:'FRONT CAMERA', rearCamera:'REAR CAMERA', importPrefix:'IMPORTED · ', filterControls:'NTSC FILTER CONTROLS',
       osdOn:'OSD OUTPUT ON', osdOff:'OSD OUTPUT OFF', scan60:'60I · 30 FPS', scan30:'30P · 30 FPS', aspectLocked:'PREVIEW ASPECT · 4:3 LOCKED',
-      qualityPrefix:'VIDEO QUALITY · ',
+      qualityPrefix:'VIDEO QUALITY · ', ntscEngine:'NTSC / VHS ENGINE', effectIntensity:'EFFECT INTENSITY', effectPreset:'EFFECT PRESET', vhs:'VHS', clean:'CLEAN', reset:'RESET', fisheye:'FISHEYE / ULTRA-WIDE', ultraWideId:'ULTRA-WIDE CAMERA ID',
     },
     ja: {
-      railLeft:'左側コントロール', preview:'空のプレビュー領域', quickSettings:'クイック設定', cameraControls:'カメラ操作',
+      railLeft:'左側コントロール', preview:'カメラプレビュー', quickSettings:'クイック設定', cameraControls:'カメラ操作',
       config:'設定', import:'インポート', switch:'カメラ切替', flash:'フラッシュ / ナイトビジョン', modes:'モード', filter:'フィルター', openSettings:'設定を開く', importVideo:'動画を読み込む', zoom:'ズーム', aspect:'4:3 比率', switchCamera:'カメラ切替', nightToggle:'ナイトビジョン切替', takePhoto:'写真を撮る', filterControls:'フィルター設定を開く',
       dialogTitle:'カメラ設定 / OSD', close:'閉じる', osdOutput:'OSD出力', osdStyle:'OSDスタイル', osd2Zoom:'OSD 2 ズームバー', lockedPosition:'位置固定', dateStamp:'日付 / 時刻表示',
       batteryIndicator:'端末バッテリー', tapeStatusLabel:'録画テープ状態', videoScan:'映像スキャン', videoQuality:'映像品質', nightVision:'ナイトビジョン', language:'言語', author:'作者',
       osd1Full:'OSD 1 · 全ステータス', osd2DateZoom:'OSD 2 · 日付 / 時刻 + 固定ズーム',
-      scopeNote:'メインプレビューは将来のカメラ映像用に空白です。2種類のOSDはレイアウト見本です。このUI版は写真や動画にOSDやエフェクトを書き込みません。',
+      scopeNote:'プレビューはCameraXから映像を表示します。NTSCは撮影写真に適用され、OSDも写真に合成されます。動画はCameraXで保存され、動画へのNTSC/OSD合成はまだ対応していません。',
       licenseNote:'個人利用・非営利利用のみ。販売、商用利用、自分の作品としての再公開、作者 baoaka06 の表示削除は禁止されています。',
       readingBattery:'バッテリーを確認中…', unavailable:'利用不可', standby:'待機中', recording:'録画中', nightOn:'オン · 淡い緑色', nightOff:'オフ',
       photoMode:'写真モード', videoMode:'動画モード', photo:'写真', video:'動画', startVideo:'動画撮影を開始', stopVideo:'動画撮影を停止', cameraPreviewMissing:'カメラプレビュー未接続',
       recordStarted:'SP · 録画開始', recordStopped:'録画停止 · {time}', nightEnabled:'ナイトビジョン · 淡い緑色', nightDisabled:'ナイトビジョン オフ',
       frontCamera:'フロントカメラ', rearCamera:'リアカメラ', importPrefix:'選択済み · ', filterControls:'NTSCフィルター設定',
       osdOn:'OSD出力オン', osdOff:'OSD出力オフ', scan60:'60I · 30 FPS', scan30:'30P · 30 FPS', aspectLocked:'プレビュー比率 · 4:3固定',
-      qualityPrefix:'映像品質 · ',
+      qualityPrefix:'映像品質 · ', ntscEngine:'NTSC / VHS エンジン', effectIntensity:'エフェクト強度', effectPreset:'エフェクトプリセット', vhs:'VHS', clean:'クリーン', reset:'リセット', fisheye:'魚眼 / 超広角', ultraWideId:'超広角カメラ ID',
     }
   };
   function tr(key, vars = {}) {
@@ -406,7 +429,8 @@
   const state = {
     mode: 'photo', recording: false, seconds: 0, timer: null,
     nightVision: false, osd: 1, osdEnabled: true, dateEnabled: true,
-    zoom: 1, fpsMode: '60i', qualityIndex: 0, camera: 'back', battery: null, language: 'vi'
+    zoom: 1, fpsMode: '60i', qualityIndex: 0, camera: 'back', battery: null, language: 'vi',
+    fisheye: false, fisheyeAvailable: false, maxZoom: 24, aspect: '4:3', ntscEnabled: true, effectStrength: 55
   };
   try { state.language = localStorage.getItem('ntsc-camera-language') || 'vi'; } catch (_) {}
   if (!translations[state.language]) state.language = 'vi';
@@ -467,19 +491,17 @@
   }
   function startRecording() {
     if (state.mode !== 'video' || state.recording) return;
-    state.recording = true; state.seconds = 0;
-    state.timer = setInterval(() => { state.seconds += 1; renderStatus(); }, 1000);
-    $('shutterButton').classList.add('recording');
-    renderStatus(); toast(tr('recordStarted'));
+    if (window.AndroidCameraBridge) window.AndroidCameraBridge.startRecording(state.qualityIndex);
+    else toast('ANDROID CAMERA BRIDGE NOT AVAILABLE');
   }
   function stopRecording() {
     if (!state.recording) return;
-    state.recording = false; clearInterval(state.timer); state.timer = null;
-    $('shutterButton').classList.remove('recording'); renderStatus(); toast(tr('recordStopped', {time: formatTimer(state.seconds)}));
+    if (window.AndroidCameraBridge) window.AndroidCameraBridge.stopRecording();
   }
   function setNightVision(enabled) {
     state.nightVision = enabled;
     $('preview').classList.toggle('night-vision', enabled);
+    try { window.AndroidCameraBridge && window.AndroidCameraBridge.setNightVision(enabled); } catch (_) {}
     $('osdSample1').classList.toggle('night-sample', enabled);
     $('osdSample2').classList.toggle('night-sample', enabled);
     $('flashButton').classList.toggle('active', enabled);
@@ -537,10 +559,14 @@
   $('videoMode').addEventListener('click', () => setMode('video'));
   $('shutterButton').addEventListener('click', () => {
     if (state.mode === 'video') state.recording ? stopRecording() : startRecording();
-    else toast(`${tr('photo')} · ${tr('cameraPreviewMissing')}`);
+    else {
+      const flags = state.ntscEnabled ? 63 : 0;
+      try { window.AndroidCameraBridge && window.AndroidCameraBridge.takePhoto(flags, 1, state.effectStrength, state.osdEnabled, state.osd, state.dateEnabled); }
+      catch (_) { toast('CAMERA NOT READY'); }
+    }
   });
   $('flashButton').addEventListener('click', () => setNightVision(!state.nightVision));
-  $('switchButton').addEventListener('click', () => { state.camera = state.camera === 'back' ? 'front' : 'back'; toast(state.camera === 'front' ? tr('frontCamera') : tr('rearCamera')); });
+  $('switchButton').addEventListener('click', () => { try { window.AndroidCameraBridge && window.AndroidCameraBridge.switchCamera(); } catch (_) {} });
   $('filterButton').addEventListener('click', () => { $('configScrim').classList.add('open'); toast(tr('filterControls')); });
   $('importButton').addEventListener('click', () => $('videoPicker').click());
   $('videoPicker').addEventListener('change', event => {
@@ -550,6 +576,7 @@
   });
   $('zoomRange').addEventListener('input', event => {
     state.zoom = Number(event.target.value); renderStatus();
+    try { window.AndroidCameraBridge && window.AndroidCameraBridge.setZoom(state.zoom); } catch (_) {}
   });
   $('fpsButton').addEventListener('click', () => {
     state.fpsMode = state.fpsMode === '60i' ? '30p' : '60i';
@@ -564,13 +591,101 @@
   $('qualityButton').addEventListener('click', () => {
     state.qualityIndex = (state.qualityIndex + 1) % qualities.length;
     $('qualityButton').textContent = qualities[state.qualityIndex].label;
-    $('qualityButton').setAttribute('aria-label', `${tr('qualityPrefix')}${qualities[state.qualityIndex].setting}`);
-    renderStatus(); toast(`${tr('qualityPrefix')}${qualities[state.qualityIndex].setting}`);
+    $('qualityButton').setAttribute('aria-label', tr('qualityPrefix') + qualities[state.qualityIndex].setting);
+    try { window.AndroidCameraBridge && window.AndroidCameraBridge.setVideoQuality(state.qualityIndex); } catch (_) {}
+    renderStatus(); toast(tr('qualityPrefix') + qualities[state.qualityIndex].setting);
   });
-  $('aspectButton').addEventListener('click', () => toast(tr('aspectLocked')));
+  $('aspectButton').addEventListener('click', () => {
+    state.aspect = state.aspect === '4:3' ? '16:9' : '4:3';
+    $('aspectButton').lastElementChild.textContent = state.aspect;
+    $('preview').style.aspectRatio = state.aspect === '4:3' ? '4 / 3' : '16 / 9';
+    $('preview').style.width = state.aspect === '4:3' ? 'min(100%, calc(88vmin * 4 / 3))' : 'min(100%, calc(88vmin * 16 / 9))';
+    try { window.AndroidCameraBridge && window.AndroidCameraBridge.setAspectRatio(state.aspect); } catch (_) {}
+    requestPreviewBounds();
+  });
+  $('effectStrength').addEventListener('input', event => {
+    state.effectStrength = Number(event.target.value);
+    $('effectStrengthValue').textContent = String(state.effectStrength);
+  });
+  $('ntscEnabled').addEventListener('change', event => { state.ntscEnabled = event.target.checked; });
+  $('presetClean').addEventListener('click', () => {
+    state.ntscEnabled = false; $('ntscEnabled').checked = false;
+    $('presetClean').classList.add('active'); $('presetVhs').classList.remove('active');
+  });
+  $('presetVhs').addEventListener('click', () => {
+    state.ntscEnabled = true; $('ntscEnabled').checked = true;
+    $('presetVhs').classList.add('active'); $('presetClean').classList.remove('active');
+  });
+  $('resetEffects').addEventListener('click', () => {
+    state.effectStrength = 55; state.ntscEnabled = true;
+    $('effectStrength').value = '55'; $('effectStrengthValue').textContent = '55'; $('ntscEnabled').checked = true;
+    $('presetVhs').classList.add('active'); $('presetClean').classList.remove('active');
+    toast('EFFECTS RESET');
+  });
+  $('fisheyeEnabled').addEventListener('change', event => {
+    const enabled = event.target.checked;
+    const accepted = window.AndroidCameraBridge ? window.AndroidCameraBridge.setFisheye(enabled) : false;
+    if (!accepted) {
+      event.target.checked = false; state.fisheye = false;
+      toast('NO REAR ULTRA-WIDE CAMERA ID FOUND');
+    }
+  });
 
-  // Keep OSD clocks current while the main preview remains completely blank.
-  renderStatus(); readBattery(); setInterval(renderStatus, 1000);
+  // Bind the native CameraX surface to the actual preview rectangle.
+
+  function requestPreviewBounds() {
+    const preview = $('preview');
+    if (!preview || !window.AndroidCameraBridge) return;
+    const rect = preview.getBoundingClientRect();
+    window.AndroidCameraBridge.setPreviewBounds(rect.left, rect.top, rect.width, rect.height);
+  }
+  window.onNativeZoomInfo = (payload) => {
+    const parts = String(payload).split(',').map(Number);
+    if (parts.length >= 2 && Number.isFinite(parts[0])) state.maxZoom = Math.min(24, Math.max(1, parts[0]));
+    if (parts.length >= 2 && Number.isFinite(parts[1]) && !state.fisheye) state.zoom = parts[1];
+    renderStatus();
+  };
+  window.onNativeCameraInfo = (payload) => {
+    const parts = String(payload).split(',');
+    state.fisheyeAvailable = parts[2] === 'true';
+    window.__fisheyeEquivalent = Number(parts[3]) || 0.5;
+    $('fisheyeStatus').textContent = state.fisheyeAvailable ? window.__fisheyeEquivalent.toFixed(1) + 'X · CAMERA ID OK' : 'NOT AVAILABLE';
+    $('fisheyeEnabled').disabled = !state.fisheyeAvailable;
+  };
+  window.onNativeFisheyeChanged = (payload) => {
+    const parts = String(payload).split(',');
+    state.fisheye = parts[0] === 'true';
+    window.__fisheyeEquivalent = Number(parts[1]) || window.__fisheyeEquivalent || 0.5;
+    $('fisheyeEnabled').checked = state.fisheye;
+    state.zoom = 1;
+    renderStatus();
+    toast(state.fisheye ? 'FISHEYE · ' + window.__fisheyeEquivalent.toFixed(1) + 'X ULTRA-WIDE' : 'FISHEYE OFF · MAIN 1X');
+  };
+  window.onNativeCameraSwitched = (facing) => {
+    state.camera = facing;
+    if (facing === 'front' && state.fisheye) state.fisheye = false;
+    $('fisheyeEnabled').checked = state.fisheye;
+    renderStatus();
+    toast(facing === 'front' ? tr('frontCamera') : tr('rearCamera'));
+  };
+  window.onNativeRecordingStarted = (audioState) => {
+    state.recording = true; state.seconds = 0;
+    state.timer = setInterval(() => { state.seconds += 1; renderStatus(); }, 1000);
+    $('shutterButton').classList.add('recording');
+    renderStatus(); toast(audioState === 'audio' ? 'SP · RECORDING · MIC ON' : 'SP · RECORDING · NO AUDIO');
+  };
+  window.onNativeRecordingFinished = () => {
+    state.recording = false; clearInterval(state.timer); state.timer = null;
+    $('shutterButton').classList.remove('recording'); renderStatus(); toast('VIDEO SAVED · MOVIES/NTSC CAMERA');
+  };
+  window.onNativePhotoSaved = () => toast('PHOTO SAVED · PICTURES/NTSC CAMERA');
+  window.onNativeImported = (name) => toast('IMPORTED · ' + String(name).slice(0, 28));
+  window.onNativeError = (message) => toast(String(message).slice(0, 75));
+  if (window.ResizeObserver) new ResizeObserver(requestPreviewBounds).observe($('preview'));
+  window.addEventListener('resize', requestPreviewBounds);
+  window.addEventListener('orientationchange', () => setTimeout(requestPreviewBounds, 100));
+
+  renderStatus(); readBattery(); requestPreviewBounds(); setInterval(() => { renderStatus(); requestPreviewBounds(); }, 1000);
   window.addEventListener('keydown', event => {
     if (event.key === 'Escape') $('configScrim').classList.remove('open');
     if (event.key === ' ' && $('configScrim').classList.contains('open') === false) {
