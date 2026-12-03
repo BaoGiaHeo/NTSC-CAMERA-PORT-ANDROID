@@ -497,11 +497,14 @@ class MainActivity : ComponentActivity() {
             onError = { t -> notifyJs("onNativeError", "VHS effect failed: ${t.message ?: t.javaClass.simpleName}") }
         )
         vhsProcessor = processor
-        return CameraEffect.Builder(CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE)
-            .setSurfaceProcessor(processor.executor, processor) { t ->
+        return object : CameraEffect(
+            CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE,
+            processor.executor,
+            processor,
+            java.util.function.Consumer { t: Throwable ->
                 notifyJs("onNativeError", "VHS effect failed: ${t.message ?: t.javaClass.simpleName}")
             }
-            .build()
+        ) {}
     }
 
     /** Changes whenever the OSD picture must be redrawn; -1 when OSD is off. */
@@ -991,3 +994,4 @@ class MainActivity : ComponentActivity() {
         }
         super.onDestroy()
     }
+}
