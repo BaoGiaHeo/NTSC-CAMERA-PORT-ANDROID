@@ -16,3 +16,6 @@
 - Recorded MP4 video is captured by CameraX with audio but does not yet contain the NTSC filter or OSD burn-in.
 - Fisheye is only available when a rear ultra-wide logical or physical camera ID is exposed by the device.
 - Digital zoom is clamped to the real camera hardware maximum.
+
+- Added CameraX OverlayEffect targeted to VIDEO_CAPTURE to burn OSD 1 / OSD 2, battery, SP timer, date/time and Real VHS font into MP4 frames.
+- Synced OSD/date toggles from Settings to the recording overlay. NTSC signal/noise processing of video frames remains a future item; still photos are NTSC-processed.
