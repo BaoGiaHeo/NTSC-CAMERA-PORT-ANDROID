@@ -11,6 +11,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PorterDuff
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.hardware.camera2.CameraCharacteristics
@@ -19,6 +20,9 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.SystemClock
 import android.os.Environment
 import android.provider.MediaStore
 import android.view.View
@@ -39,12 +43,15 @@ import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.AspectRatio
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.Camera
+import androidx.camera.core.CameraEffect
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageCapture
 import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.UseCaseGroup
 import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.effects.OverlayEffect
 import androidx.camera.video.FallbackStrategy
 import androidx.camera.video.MediaStoreOutputOptions
 import androidx.camera.video.Quality
@@ -89,6 +96,16 @@ class MainActivity : ComponentActivity() {
     private var aspectRatio = AspectRatio.RATIO_4_3
     private var qualityIndex = 0
     private var nightVisionEnabled = false
+
+    @Volatile private var outputOsdEnabled = true
+    @Volatile private var outputOsdStyle = 1
+    @Volatile private var outputDateEnabled = true
+    @Volatile private var videoRecording = false
+    @Volatile private var videoRecordingStartedAt = 0L
+    @Volatile private var osdBatteryPercent = -1
+    @Volatile private var outputZoomRatio = 1f
+    private var overlayThread: HandlerThread? = null
+    private var videoOsdEffect: OverlayEffect? = null
 
     private data class UltraWideCandidate(val logicalId: String, val physicalId: String?, val equivalent35mm: Double)
 
@@ -292,7 +309,19 @@ class MainActivity : ComponentActivity() {
             val videoUseCase = videoBuilder.build()
             imageCapture = stillUseCase
             videoCapture = videoUseCase
-            camera = provider.bindToLifecycle(this, selector, preview, stillUseCase, videoUseCase)
+            val group = UseCaseGroup.Builder()
+                .addUseCase(preview)
+                .addUseCase(stillUseCase)
+                .addUseCase(videoUseCase)
+                .addEffect(ensureVideoOsdEffect())
+                .build()
+            camera = try {
+                provider.bindToLifecycle(this, selector, group)
+            } catch (effectError: Exception) {
+                provider.unbindAll()
+                notifyJs("onNativeError", "Video OSD effect unavailable; recording without OSD: ${effectError.message ?: "unsupported"}")
+                provider.bindToLifecycle(this, selector, preview, stillUseCase, videoUseCase)
+            }
             previewView.visibility = View.VISIBLE
             camera?.cameraControl?.setZoomRatio(1f)
             camera?.cameraInfo?.zoomState?.observe(this) { zoom ->
@@ -347,6 +376,7 @@ class MainActivity : ComponentActivity() {
 
     private fun setZoom(value: Float) {
         val actual = value.coerceIn(1f, if (fisheyeEnabled) 1f else maxZoom)
+        outputZoomRatio = actual
         camera?.cameraControl?.setZoomRatio(actual)
     }
 
@@ -378,6 +408,101 @@ class MainActivity : ComponentActivity() {
     private fun setQuality(index: Int) {
         qualityIndex = index.coerceIn(0, 2)
         if (activeRecording == null) bindCamera()
+    }
+
+    private fun ensureVideoOsdEffect(): OverlayEffect {
+        videoOsdEffect?.let { return it }
+        val thread = HandlerThread("NTSC-Video-OSD").apply { start() }
+        overlayThread = thread
+        val effect = OverlayEffect(
+            CameraEffect.VIDEO_CAPTURE,
+            0,
+            Handler(thread.looper)
+        ) { throwable ->
+            notifyJs("onNativeError", "Video OSD effect failed: ${throwable.message ?: "unknown error"}")
+        }
+        effect.setOnDrawListener { frame ->
+            val canvas = frame.overlayCanvas
+            canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+            if (outputOsdEnabled) drawVideoOsd(canvas, frame.size.width, frame.size.height)
+            true
+        }
+        videoOsdEffect = effect
+        return effect
+    }
+
+    private fun drawVideoOsd(canvas: Canvas, width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        val now = Date()
+        val typeface = try {
+            Typeface.createFromAsset(assets, "fonts/RealVhsFontRegular.ttf")
+        } catch (_: Exception) {
+            Typeface.MONOSPACE
+        }
+        val scale = width / 640f
+        val textSize = (19f * scale).coerceAtLeast(10f)
+        val margin = 28f * scale
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            this.textSize = textSize
+            this.typeface = typeface
+            setShadowLayer(1.5f * scale, 1f * scale, 1f * scale, Color.BLACK)
+            style = Paint.Style.FILL
+        }
+        if (outputOsdStyle == 1) {
+            val topY = margin + textSize
+            val batteryWidth = textSize * 1.55f
+            val batteryHeight = textSize * 0.68f
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = max(1f, scale)
+            canvas.drawRect(margin, topY - batteryHeight, margin + batteryWidth, topY, paint)
+            canvas.drawRect(margin + batteryWidth, topY - batteryHeight * 0.66f, margin + batteryWidth + textSize * 0.18f, topY - batteryHeight * 0.33f, paint)
+            paint.style = Paint.Style.FILL
+            val level = osdBatteryPercent
+            val fillWidth = if (level in 0..100) batteryWidth * level / 100f else batteryWidth * 0.55f
+            paint.color = Color.WHITE
+            canvas.drawRect(margin + 1f, topY - batteryHeight + 1f, margin + fillWidth, topY - 1f, paint)
+            paint.color = Color.rgb(207, 239, 196)
+            paint.textAlign = Paint.Align.LEFT
+            canvas.drawText("TBC", margin, topY + textSize * 1.05f, paint)
+
+            paint.color = Color.WHITE
+            paint.textAlign = Paint.Align.RIGHT
+            canvas.drawText(if (videoRecording) "SP" else "LP", width - margin, topY, paint)
+            val elapsed = if (videoRecording) {
+                ((SystemClock.elapsedRealtime() - videoRecordingStartedAt) / 1000L).coerceAtLeast(0L)
+            } else 0L
+            val hours = elapsed / 3600L
+            val minutes = (elapsed % 3600L) / 60L
+            val seconds = elapsed % 60L
+            canvas.drawText(String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds), width - margin, topY + textSize * 1.05f, paint)
+        } else {
+            paint.textAlign = Paint.Align.LEFT
+            val y = height * 0.31f
+            canvas.drawText("W", margin, y, paint)
+            paint.strokeWidth = max(2f, 3f * scale)
+            val left = margin + textSize
+            val right = margin + textSize * 6.3f
+            canvas.drawLine(left, y - textSize * 0.35f, right, y - textSize * 0.35f, paint)
+            val zoomOffset = ((outputZoomRatio.coerceIn(1f, 24f) - 1f) / 23f)
+            canvas.drawCircle(left + (right - left) * zoomOffset, y - textSize * 0.35f, textSize * 0.19f, paint)
+            paint.strokeWidth = 1f
+            canvas.drawText("T", margin + textSize * 6.7f, y, paint)
+        }
+        if (outputDateEnabled) {
+            paint.color = Color.WHITE
+            paint.textAlign = Paint.Align.RIGHT
+            val date = SimpleDateFormat("MMM d '’'yy", Locale.US).format(now).uppercase(Locale.US)
+            val time = SimpleDateFormat("a h:mm", Locale.US).format(now).uppercase(Locale.US)
+            canvas.drawText(date, width - margin, height - margin - textSize * 1.2f, paint)
+            canvas.drawText(time, width - margin, height - margin, paint)
+        }
+    }
+
+    private fun updateOutputOsd(enabled: Boolean, style: Int, includeDate: Boolean) {
+        outputOsdEnabled = enabled
+        outputOsdStyle = if (style == 2) 2 else 1
+        outputDateEnabled = includeDate
     }
 
     private fun takePhoto(flags: Int, tapeSpeed: Int, strength: Float, useOsd: Boolean, osdStyle: Int, useDate: Boolean) {
