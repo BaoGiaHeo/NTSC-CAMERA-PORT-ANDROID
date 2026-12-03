@@ -651,8 +651,13 @@ class MainActivity : ComponentActivity() {
                 pending = pending.withAudioEnabled()
             activeRecording = pending.start(ContextCompat.getMainExecutor(this)) { event ->
                 when (event) {
-                    is VideoRecordEvent.Start -> notifyJs("onNativeRecordingStarted", if (withAudio) "audio" else "silent")
+                    is VideoRecordEvent.Start -> {
+                        videoRecording = true
+                        videoRecordingStartedAt = SystemClock.elapsedRealtime()
+                        notifyJs("onNativeRecordingStarted", if (withAudio) "audio" else "silent")
+                    }
                     is VideoRecordEvent.Finalize -> {
+                        videoRecording = false
                         activeRecording = null
                         if (event.hasError()) notifyJs("onNativeError", "Video recording failed: ${event.error}")
                         else notifyJs("onNativeRecordingFinished", "saved")
@@ -681,7 +686,7 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class AndroidCameraBridge {
-        @JavascriptInterface fun getBatteryPercent(): Int = batteryPercent()
+        @JavascriptInterface fun getBatteryPercent(): Int = batteryPercent().also { osdBatteryPercent = it }
         @JavascriptInterface fun setPreviewBounds(x: Float, y: Float, width: Float, height: Float) {
             runOnUiThread { updatePreviewBounds(x, y, width, height) }
         }
@@ -695,6 +700,7 @@ class MainActivity : ComponentActivity() {
         }
         @JavascriptInterface fun setAspectRatio(ratio: String) { runOnUiThread { setAspect(ratio) } }
         @JavascriptInterface fun setVideoQuality(index: Int) { runOnUiThread { setQuality(index) } }
+        @JavascriptInterface fun setOsdSettings(enabled: Boolean, style: Int, includeDate: Boolean) { updateOutputOsd(enabled, style, includeDate) }
         @JavascriptInterface fun takePhoto(flags: Int, tapeSpeed: Int, strength: Float, useOsd: Boolean, osdStyle: Int, useDate: Boolean) {
             runOnUiThread { takePhoto(flags, tapeSpeed, strength, useOsd, osdStyle, useDate) }
         }
@@ -705,6 +711,9 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         activeRecording?.stop()
         cameraProvider?.unbindAll()
+        videoOsdEffect?.clearOnDrawListener()
+        videoOsdEffect?.close()
+        overlayThread?.quitSafely()
         cameraExecutor.shutdown()
         if (::webView.isInitialized) {
             webView.removeJavascriptInterface("AndroidCameraBridge")
