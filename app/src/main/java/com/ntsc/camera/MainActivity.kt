@@ -447,7 +447,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun updateNightTint() { nightTint.visibility = if (nightVisionEnabled) View.VISIBLE else View.GONE }
+    private fun updateNightTint() { nightTint.visibility = View.GONE }
 
     private fun setAspect(ratio: String) {
         if (activeRecording != null) {
