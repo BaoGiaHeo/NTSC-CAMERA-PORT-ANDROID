@@ -106,6 +106,9 @@ class MainActivity : ComponentActivity() {
     @Volatile private var outputZoomRatio = 1f
     private var overlayThread: HandlerThread? = null
     private var videoOsdEffect: OverlayEffect? = null
+    private val realVhsTypeface: Typeface by lazy {
+        try { Typeface.createFromAsset(assets, "fonts/RealVhsFontRegular.ttf") } catch (_: Exception) { Typeface.MONOSPACE }
+    }
 
     private data class UltraWideCandidate(val logicalId: String, val physicalId: String?, val equivalent35mm: Double)
 
@@ -309,13 +312,13 @@ class MainActivity : ComponentActivity() {
             val videoUseCase = videoBuilder.build()
             imageCapture = stillUseCase
             videoCapture = videoUseCase
-            val group = UseCaseGroup.Builder()
-                .addUseCase(preview)
-                .addUseCase(stillUseCase)
-                .addUseCase(videoUseCase)
-                .addEffect(ensureVideoOsdEffect())
-                .build()
             camera = try {
+                val group = UseCaseGroup.Builder()
+                    .addUseCase(preview)
+                    .addUseCase(stillUseCase)
+                    .addUseCase(videoUseCase)
+                    .addEffect(ensureVideoOsdEffect())
+                    .build()
                 provider.bindToLifecycle(this, selector, group)
             } catch (effectError: Exception) {
                 provider.unbindAll()
@@ -434,11 +437,7 @@ class MainActivity : ComponentActivity() {
     private fun drawVideoOsd(canvas: Canvas, width: Int, height: Int) {
         if (width <= 0 || height <= 0) return
         val now = Date()
-        val typeface = try {
-            Typeface.createFromAsset(assets, "fonts/RealVhsFontRegular.ttf")
-        } catch (_: Exception) {
-            Typeface.MONOSPACE
-        }
+        val typeface = realVhsTypeface
         val scale = width / 640f
         val textSize = (19f * scale).coerceAtLeast(10f)
         val margin = 28f * scale
