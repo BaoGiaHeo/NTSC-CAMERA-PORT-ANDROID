@@ -793,17 +793,23 @@
   window.onNativeRecordingFinished = () => {
     state.recording = false; clearInterval(state.timer); state.timer = null;
     $('shutterButton').classList.remove('recording'); renderStatus(); toast('VIDEO SAVED · MOVIES/NTSC CAMERA');
+    if ($('albumScrim').classList.contains('open')) refreshAlbum();
   };
-  window.onNativePhotoSaved = () => toast('PHOTO SAVED · PICTURES/NTSC CAMERA');
-  window.onNativeImported = (name) => toast('IMPORTED · ' + String(name).slice(0, 28));
-  window.onNativeError = (message) => toast(String(message).slice(0, 75));
+  window.onNativePhotoSaved = () => {
+    toast('PHOTO SAVED · PICTURES/NTSC CAMERA');
+    if ($('albumScrim').classList.contains('open')) refreshAlbum();
+  };
+  window.onNativeAlbumChanged = () => {
+    if ($('albumScrim').classList.contains('open')) refreshAlbum();
+  };
+  window.onNativeError = (message) => toast(String(message).slice(0, 110));
   if (window.ResizeObserver) new ResizeObserver(requestPreviewBounds).observe($('preview'));
   window.addEventListener('resize', requestPreviewBounds);
   window.addEventListener('orientationchange', () => setTimeout(requestPreviewBounds, 100));
 
-  renderStatus(); syncNativeOsdSettings(); readBattery(); requestPreviewBounds(); setInterval(() => { renderStatus(); requestPreviewBounds(); }, 1000);
+  renderStatus(); syncNativeOsdSettings(); syncRealtimeNtscSettings(); readBattery(); requestPreviewBounds(); setInterval(() => { renderStatus(); requestPreviewBounds(); }, 1000);
   window.addEventListener('keydown', event => {
-    if (event.key === 'Escape') $('configScrim').classList.remove('open');
+    if (event.key === 'Escape') { $('configScrim').classList.remove('open'); $('albumScrim').classList.remove('open'); }
     if (event.key === ' ' && $('configScrim').classList.contains('open') === false) {
       event.preventDefault(); $('shutterButton').click();
     }
