@@ -16,11 +16,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          fetch-depth: 0
+      - name: Download repository source snapshot
+        run: |
+          curl -fL --retry 3 "https://codeload.github.com/BaoGiaHeo/NTSC-CAMERA-PORT-ANDROID/zip/refs/heads/main" -o "$RUNNER_TEMP/rvhs-source.zip"
+          mkdir -p "$RUNNER_TEMP/rvhs-source"
+          unzip -q "$RUNNER_TEMP/rvhs-source.zip" -d "$RUNNER_TEMP/rvhs-source"
+          SOURCE_DIR="$(find "$RUNNER_TEMP/rvhs-source" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          test -n "$SOURCE_DIR"
+          cp -a "$SOURCE_DIR/." "$GITHUB_WORKSPACE/"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
