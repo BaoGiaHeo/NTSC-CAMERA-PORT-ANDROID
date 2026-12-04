@@ -120,7 +120,6 @@ jobs:
           grep -q 'versionName = "1.6"' ntsc-android/app/build.gradle.kts
           grep -q 'Size(640, 360), Size(640, 480)' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
           grep -q 'WGA 360P", "VGA 480P' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
-          grep -q 'frameRate: ' /dev/null || true
           grep -q 'nativeProcessPrepared' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
           grep -q 'if (targetFps >= 60) 360 else 480' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
           grep -q 'private fun showTuneDialog()' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
