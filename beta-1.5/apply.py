@@ -35,7 +35,7 @@ if "private var reusableNtscrtFrame: ByteBuffer? = null" not in text:
     line_end = text.find(chr(10), position)
     if line_end < 0:
         raise SystemExit("Beta 1.5 input frame buffer declaration is incomplete")
-    text = text[:line_end + 1] + "    private var reusableNtscrtFrame: ByteBuffer? = null\\n" + text[line_end + 1:]
+    text = text[:line_end + 1] + "    private var reusableNtscrtFrame: ByteBuffer? = null" + chr(10) + text[line_end + 1:]
 
 # 1) Explicit error state. Never silently hide a failed native load / preset parse.
 text = replace_once(
