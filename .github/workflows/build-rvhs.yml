@@ -18,7 +18,7 @@ jobs:
     steps:
       - name: Download repository source snapshot
         run: |
-          curl -fL --retry 3 "https://codeload.github.com/BaoGiaHeo/NTSC-CAMERA-PORT-ANDROID/zip/refs/heads/main" -o "$RUNNER_TEMP/rvhs-source.zip"
+          curl -fL --retry 3 "https://codeload.github.com/BaoGiaHeo/NTSC-CAMERA-PORT-ANDROID/zip/refs/heads/main?run=${GITHUB_RUN_ID}" -o "$RUNNER_TEMP/rvhs-source.zip"
           mkdir -p "$RUNNER_TEMP/rvhs-source"
           unzip -q "$RUNNER_TEMP/rvhs-source.zip" -d "$RUNNER_TEMP/rvhs-source"
           SOURCE_DIR="$(find "$RUNNER_TEMP/rvhs-source" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
