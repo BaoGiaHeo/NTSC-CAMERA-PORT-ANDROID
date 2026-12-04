@@ -86,6 +86,8 @@ jobs:
           grep -q 'private fun toggleFlash()' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
           grep -q 'private fun toggleNightVision()' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
           grep -q 'NTSCRT: ' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'nativePrepareFrame' ntsc-android/app/src/main/java/com/ntscandroid/app/NtscrtNative.kt
+          grep -q 'private fun publishCameraFrame' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
           test -s ntsc-android/app/src/main/java/com/ntscandroid/app/VhsFrameProcessor.kt
 
       - name: Fetch pinned librashader runtime
