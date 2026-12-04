@@ -145,7 +145,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--green);outline-
 <video id="cameraVideo" autoplay muted playsinline></video>
 <main id="app" aria-label="RVHS camera">
   <section class="rail left-rail">
-    <div class="brand">RVHS <b>CAM</b></div>
+    <div class="brand">VHS <b>CAM</b></div>
     <button class="key" id="configButton" aria-label="Open Setting"><span class="icon">⚙</span>CONFIG</button>
     <div class="zoom-block">
       <div class="zoom-title">ZOOM</div>
@@ -596,7 +596,11 @@ function startRecording(){
  if(!mainCanvas.captureStream){toast("Canvas recording không được hỗ trợ");return;}
  try{
   recordCanvasStream=mainCanvas.captureStream(0);recordCanvasTrack=recordCanvasStream.getVideoTracks()[0]||null;
-  if(recordCanvasTrack&&typeof recordCanvasTrack.requestFrame==="function")recordCanvasTrack.requestFrame();
+  if(!recordCanvasTrack||typeof recordCanvasTrack.requestFrame!=="function"){
+   if(recordCanvasStream)recordCanvasStream.getTracks().forEach(function(t){t.stop();});
+   recordCanvasStream=mainCanvas.captureStream(state.fps);recordCanvasTrack=recordCanvasStream.getVideoTracks()[0]||null;
+  }else{recordCanvasTrack.requestFrame();}
+  if(typeof MediaRecorder==="undefined")throw new Error("MediaRecorder unavailable");
   var mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9")?"video/webm;codecs=vp9":"video/webm";
   mediaRecorder=new MediaRecorder(recordCanvasStream,{mimeType:mime,videoBitsPerSecond:6000000});recordedChunks=[];
   mediaRecorder.ondataavailable=function(e){if(e.data&&e.data.size)recordedChunks.push(e.data);};
@@ -791,6 +795,7 @@ $("fpsStatus").textContent="TARGET "+state.fps+" · VGA";
 renderGroups();syncSettings();updateOSD();updateZoomUI();updateFilterButton();updateQuickNightValues();
 if(mainTarget){startCamera(state.facing,state.fps,state.quality).then(function(ok){if(!ok)$("noCamera").textContent="TAP TO RETRY CAMERA";}).catch(function(){ $("noCamera").textContent="TAP TO RETRY CAMERA";});}
 })();
+
 
 
 
