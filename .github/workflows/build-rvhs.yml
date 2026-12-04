@@ -1,12 +1,17 @@
-name: Build RVHS 1.0 APK
+name: Build RVHS 1.1 APK from NTSC Cam Beta 1.5
 
 on:
   push:
     branches: [main]
     paths:
-      - "rvhs-web/**"
-      - "rvhs-android/**"
+      - "ntsc-android.zip"
       - ".github/workflows/build-rvhs.yml"
+      - "beta-1.1/**"
+      - "beta-1.2/**"
+      - "beta-1.3/**"
+      - "beta-1.4/**"
+      - "beta-1.5/**"
+      - "rvhs-1.1/**"
   workflow_dispatch:
 
 permissions:
@@ -18,12 +23,86 @@ jobs:
     steps:
       - name: Download repository source snapshot
         run: |
-          curl -fL --retry 3 "https://codeload.github.com/BaoGiaHeo/NTSC-CAMERA-PORT-ANDROID/zip/refs/heads/main?run=${GITHUB_RUN_ID}" -o "$RUNNER_TEMP/rvhs-source.zip"
+          curl -fL --retry 3 "https://codeload.github.com/BaoGiaHeo/NTSC-CAMERA-PORT-ANDROID/zip/refs/heads/main?run=\${GITHUB_RUN_ID}" -o "$RUNNER_TEMP/rvhs-source.zip"
           mkdir -p "$RUNNER_TEMP/rvhs-source"
           unzip -q "$RUNNER_TEMP/rvhs-source.zip" -d "$RUNNER_TEMP/rvhs-source"
           SOURCE_DIR="$(find "$RUNNER_TEMP/rvhs-source" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
           test -n "$SOURCE_DIR"
           cp -a "$SOURCE_DIR/." "$GITHUB_WORKSPACE/"
+
+      - name: Extract original standalone NTSC Android project
+        run: |
+          test -s ntsc-android.zip
+          unzip -q ntsc-android.zip -d .
+          test -f ntsc-android/settings.gradle.kts
+          test -f ntsc-android/native/Cargo.toml
+
+      - name: Apply original Beta 1.1 and Beta 1.2 camera engine
+        run: |
+          python3 -m py_compile beta-1.1/apply.py beta-1.2/apply.py
+          python3 beta-1.1/apply.py
+          python3 beta-1.2/apply.py
+
+      - name: Assemble original Beta 1.3 camera UI and frame pipeline
+        run: |
+          mkdir -p ntsc-android/app/src/main/java/com/ntscandroid/app
+          cat beta-1.3/src/MainActivity.kt.part1 beta-1.3/src/MainActivity.kt.part2 beta-1.3/src/MainActivity.kt.part3 beta-1.3/src/MainActivity.kt.part4 > ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          cp beta-1.3/src/VhsFrameProcessor.kt ntsc-android/app/src/main/java/com/ntscandroid/app/VhsFrameProcessor.kt
+          cp beta-1.3/src/VhsTapeAudio.kt ntsc-android/app/src/main/java/com/ntscandroid/app/VhsTapeAudio.kt
+          cp beta-1.3/src/AndroidManifest.xml ntsc-android/app/src/main/AndroidManifest.xml
+          cp beta-1.3/src/app.build.gradle.kts ntsc-android/app/build.gradle.kts
+          mkdir -p ntsc-android/app/src/main/assets/fonts beta-1.3/assets
+          tr -d '\n' < beta-1.2/assets/VCR_OSD_MONO_1.001.ttf.b64 | base64 --decode > ntsc-android/app/src/main/assets/fonts/VCR_OSD_MONO_1.001.ttf
+          tr -d '\n' < beta-1.3/assets/ic_launcher_foreground.webp.b64 | base64 --decode > beta-1.3/assets/ic_launcher_foreground.webp
+          python3 -m pip install --quiet Pillow
+          python3 beta-1.3/generate-icons.py
+          test -s ntsc-android/app/src/main/assets/fonts/VCR_OSD_MONO_1.001.ttf
+          test -s ntsc-android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+
+      - name: Integrate pinned NTSCRT 0.30.3 engine and submodules
+        run: |
+          git clone --depth 1 --branch v0.30.3 --recurse-submodules --shallow-submodules https://github.com/finnmckenty/NTSCRT.git "$RUNNER_TEMP/NTSCRT-0.30.3"
+          cd "$RUNNER_TEMP/NTSCRT-0.30.3"
+          git submodule update --init --depth 1
+          test "$(git describe --tags --exact-match)" = "v0.30.3"
+          test "$(git -C Vendor/ntsc-rs rev-parse HEAD)" = "add90f5bf1bf7e3c573e4e945a16f44a82941b51"
+          test "$(git -C Vendor/slang-shaders rev-parse HEAD)" = "cb01f2f238700eed7ec1c859be1737a9fbcdcb7c"
+          echo "NTSCRT_DIR=$RUNNER_TEMP/NTSCRT-0.30.3" >> "$GITHUB_ENV"
+
+      - name: Apply original Beta 1.4 NTSCRT integration
+        run: |
+          python3 -m py_compile beta-1.4/apply.py
+          python3 beta-1.4/apply.py "$NTSCRT_DIR"
+          PRESET_COUNT="$(find ntsc-android/app/src/main/assets/ntscrt/presets -maxdepth 1 -type f -name '*.json' | wc -l)"
+          echo "NTSCRT JSON presets: $PRESET_COUNT"
+          test "$PRESET_COUNT" -eq 46
+          test -s ntsc-android/app/src/main/java/com/ntscandroid/app/NtscrtNative.kt
+          test -s ntsc-android/app/src/main/assets/ntscrt/shaders/crt/crtglow_gauss.slangp
+          test -s ntsc-android/app/src/main/assets/ntscrt/shaders/crt/shaders/glow/linearize.slang
+          test -s ntsc-android/app/src/main/assets/ntscrt/shaders/blurs/shaders/royale/blur11fast-vertical.slang
+          test -s "$NTSCRT_DIR/port/android-jni/src/lib.rs"
+
+      - name: Apply original Beta 1.5 pipeline and camera fixes
+        run: |
+          python3 -m py_compile beta-1.5/apply.py
+          python3 beta-1.5/apply.py
+          grep -q 'nativePrepareFrame' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'private fun publishCameraFrame' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          test -s ntsc-android/app/src/main/java/com/ntscandroid/app/VhsFrameProcessor.kt
+
+      - name: Rebrand and harden Beta 1.5 as RVHS 1.1
+        run: |
+          python3 -m py_compile rvhs-1.1/apply.py
+          python3 rvhs-1.1/apply.py
+          grep -q 'applicationId = "com.realvhscam.baoaka06"' ntsc-android/app/build.gradle.kts
+          grep -q 'versionName = "1.1"' ntsc-android/app/build.gradle.kts
+          grep -q 'activeNtscrtLookKey' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'scheduleNtscrtLookApply' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          ! grep -q 'Source code & licenses' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+
+      - name: Fetch pinned librashader runtime
+        run: bash "$NTSCRT_DIR/port/fetch-librashader.sh"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -32,51 +111,71 @@ jobs:
           java-version: "17"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
 
-      - name: Install Android SDK
+      - name: Install Android SDK and NDK
         run: |
           yes | sdkmanager --licenses >/dev/null
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
 
-      - name: Stage single-page camera app
+      - name: Set up Rust for Android
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ntsc-android/native/target
+          key: cargo-rvhs-\${{ runner.os }}-\${{ hashFiles('ntsc-android/native/**/Cargo.toml') }}
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build original ntsc-rs JNI engine
+        working-directory: ntsc-android/native
+        run: cargo ndk -t arm64-v8a -P 29 -o ../app/src/main/jniLibs build --release -p ntsc_jni
+
+      - name: Build NTSCRT 0.30.3 JNI engine
+        working-directory: \${{ env.NTSCRT_DIR }}/port
+        run: cargo ndk -t arm64-v8a -P 29 -o "$GITHUB_WORKSPACE/ntsc-android/app/src/main/jniLibs" build --release -p ntscrt-android-jni
+
+      - name: Bundle Android C++ shared runtime for NTSCRT
         run: |
-          mkdir -p rvhs-android/app/src/main/assets
-          cp rvhs-web/index.html rvhs-android/app/src/main/assets/index.html
-          test -s rvhs-android/app/src/main/assets/index.html
-          grep -q 'com.realvhscam.baoaka06' rvhs-android/app/build.gradle.kts
-          grep -q 'getUserMedia' rvhs-android/app/src/main/assets/index.html
-          grep -q 'renderFilter' rvhs-android/app/src/main/assets/index.html
-          python3 - <<'PY'
-          from pathlib import Path
-          html = Path("rvhs-android/app/src/main/assets/index.html").read_text(encoding="utf-8")
-          start = html.index("<script>") + len("<script>")
-          end = html.index("</script>", start)
-          Path("/tmp/rvhs-inline.js").write_text(html[start:end], encoding="utf-8")
-          PY
-          node --check /tmp/rvhs-inline.js
+          NDK_PREBUILT="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+          LIBCXX="$NDK_PREBUILT/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so"
+          test -s "$LIBCXX"
+          mkdir -p ntsc-android/app/src/main/jniLibs/arm64-v8a
+          cp "$LIBCXX" ntsc-android/app/src/main/jniLibs/arm64-v8a/libc++_shared.so
+          readelf -d ntsc-android/app/src/main/jniLibs/arm64-v8a/libntscrt_android.so | grep -q 'libc++_shared.so'
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
-      - name: Build RVHS 1.0 debug APK
-        run: gradle -p rvhs-android assembleDebug --no-daemon
+      - name: Build RVHS 1.1 debug APK
+        run: gradle -p ntsc-android assembleDebug --no-daemon
 
-      - name: Verify APK identity and asset
+      - name: Verify RVHS package, version and native engine
         run: |
-          APK=rvhs-android/app/build/outputs/apk/debug/app-debug.apk
+          APK=ntsc-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.realvhscam.baoaka06' versionCode='1' versionName='1.0'"
-          unzip -l "$APK" | grep -q 'assets/index.html'
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.realvhscam.baoaka06' versionCode='7' versionName='1.1'"
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libntscrt_android.so'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libc++_shared.so'
+          unzip -l "$APK" | grep -q 'assets/ntscrt/presets/Clean VHS.json'
 
-      - name: Upload installable APK
+      - name: Upload installable RVHS 1.1 APK
         uses: actions/upload-artifact@v4
         with:
-          name: rvhs-1.0-apk
-          path: rvhs-android/app/build/outputs/apk/debug/app-debug.apk
+          name: rvhs-1.1-apk
+          path: ntsc-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
