@@ -399,14 +399,16 @@ class MainActivity : ComponentActivity() {
             else if (flashEnabled) {
                 try {
                     val torchFuture = bound?.cameraControl?.enableTorch(true)
-                    torchFuture?.addListener({
-                        try { torchFuture.get() }
-                        catch (error: Throwable) {
-                            flashEnabled = false
-                            notifyJs("onNativeFlashChanged", "false")
-                            Log.w("NTSC-Camera", "Restoring torch after camera bind failed", error)
-                        }
-                    }, ContextCompat.getMainExecutor(this))
+                    if (torchFuture != null) {
+                        torchFuture.addListener({
+                            try { torchFuture.get() }
+                            catch (error: Throwable) {
+                                flashEnabled = false
+                                notifyJs("onNativeFlashChanged", "false")
+                                Log.w("NTSC-Camera", "Restoring torch after camera bind failed", error)
+                            }
+                        }, ContextCompat.getMainExecutor(this))
+                    }
                 } catch (error: Throwable) {
                     flashEnabled = false
                     Log.w("NTSC-Camera", "Restoring torch after camera bind failed", error)
