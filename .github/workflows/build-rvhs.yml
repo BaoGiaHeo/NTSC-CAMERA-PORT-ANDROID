@@ -23,7 +23,7 @@ jobs:
     steps:
       - name: Download repository source snapshot
         run: |
-          curl -fL --retry 3 "https://codeload.github.com/BaoGiaHeo/NTSC-CAMERA-PORT-ANDROID/zip/refs/heads/main?run=\${GITHUB_RUN_ID}" -o "$RUNNER_TEMP/rvhs-source.zip"
+          curl -fL --retry 3 "https://codeload.github.com/BaoGiaHeo/NTSC-CAMERA-PORT-ANDROID/zip/refs/heads/main?run=${GITHUB_RUN_ID}" -o "$RUNNER_TEMP/rvhs-source.zip"
           mkdir -p "$RUNNER_TEMP/rvhs-source"
           unzip -q "$RUNNER_TEMP/rvhs-source.zip" -d "$RUNNER_TEMP/rvhs-source"
           SOURCE_DIR="$(find "$RUNNER_TEMP/rvhs-source" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
@@ -133,7 +133,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ntsc-android/native/target
-          key: cargo-rvhs-\${{ runner.os }}-\${{ hashFiles('ntsc-android/native/**/Cargo.toml') }}
+          key: cargo-rvhs-${{ runner.os }}-${{ hashFiles('ntsc-android/native/**/Cargo.toml') }}
 
       - name: Install cargo-ndk
         run: cargo install cargo-ndk --locked
@@ -143,8 +143,9 @@ jobs:
         run: cargo ndk -t arm64-v8a -P 29 -o ../app/src/main/jniLibs build --release -p ntsc_jni
 
       - name: Build NTSCRT 0.30.3 JNI engine
-        working-directory: \${{ env.NTSCRT_DIR }}/port
-        run: cargo ndk -t arm64-v8a -P 29 -o "$GITHUB_WORKSPACE/ntsc-android/app/src/main/jniLibs" build --release -p ntscrt-android-jni
+        run: |
+          cd "$NTSCRT_DIR/port"
+          cargo ndk -t arm64-v8a -P 29 -o "$GITHUB_WORKSPACE/ntsc-android/app/src/main/jniLibs" build --release -p ntscrt-android-jni
 
       - name: Bundle Android C++ shared runtime for NTSCRT
         run: |
