@@ -1,0 +1,81 @@
+name: Build NTSC Android APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ntsc-android.zip"
+      - ".github/workflows/build-ntsc-android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract standalone NTSC Android project
+        run: |
+          test -s ntsc-android.zip
+          unzip -q ntsc-android.zip -d .
+          test -f ntsc-android/settings.gradle.kts
+          test -f ntsc-android/native/Cargo.toml
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK and NDK
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install "platforms;android-34" "build-tools;34.0.0" "ndk;27.0.12077973"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
+
+      - name: Set up Rust for Android
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Cargo dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ntsc-android/native/target
+          key: cargo-ntsc-${{ runner.os }}-${{ hashFiles('ntsc-android/native/**/Cargo.toml') }}
+
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk --locked
+
+      - name: Build Rust JNI library
+        working-directory: ntsc-android/native
+        run: cargo ndk -t arm64-v8a -P 29 -o ../app/src/main/jniLibs build --release -p ntsc_jni
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Build debug APK
+        run: gradle -p ntsc-android assembleDebug --no-daemon
+
+      - name: Verify APK
+        run: test -s ntsc-android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ntsc-cam-debug-apk
+          path: ntsc-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
