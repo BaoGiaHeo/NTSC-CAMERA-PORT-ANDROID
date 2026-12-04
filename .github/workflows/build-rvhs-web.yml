@@ -31,7 +31,7 @@ jobs:
           from pathlib import Path
           import re
           html = Path("rvhs-1.6/index.html").read_text()
-          match = re.search(r"<script>([\\s\\S]*?)</script>", html)
+          match = re.search(r"<script>([\s\S]*?)</script>", html)
           if not match:
               raise SystemExit("inline JavaScript block missing")
           Path("/tmp/rvhs-main.js").write_text(match.group(1))
@@ -51,7 +51,7 @@ jobs:
               print(("PASS" if ok else "FAIL") + ": " + label)
           if not all(checks.values()):
               raise SystemExit(1)
-          if re.search(r"\\b(?:720p|1080p)\\b", html, re.I):
+          if re.search(r"\b(?:720p|1080p)\b", html, re.I):
               raise SystemExit("720p/1080p choices must not be present")
           PY
           node --check /tmp/rvhs-main.js
