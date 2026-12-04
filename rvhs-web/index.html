@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#111315">
+<title>RVHS 1.0</title>
+<style>
+:root{color-scheme:dark;--bg:#101214;--panel:#171a1d;--key:#25292d;--key2:#1b1e21;--line:#343a3e;--green:#5cff7a;--green-dim:#163820;--muted:#879398;--amber:#ffc83d;--red:#ff3b45;--safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);font-family:"Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08090a;color:#e4e9e8;overscroll-behavior:none}
+body{user-select:none;-webkit-user-select:none}
+button,input{font:inherit}
+button{color:inherit;border:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+#app{height:100dvh;width:100vw;padding:calc(7px + var(--safe-t)) max(8px,env(safe-area-inset-right)) calc(7px + var(--safe-b)) max(8px,env(safe-area-inset-left));display:grid;grid-template-columns:minmax(72px,.82fr) minmax(0,4.9fr) minmax(75px,.86fr) minmax(88px,.94fr);gap:clamp(6px,1vw,13px);background:radial-gradient(ellipse at 52% 45%,#202427 0,#111416 57%,#090a0b 100%);min-height:0}
+.rail{min-width:0;display:flex;flex-direction:column;align-items:stretch;gap:clamp(7px,1.25vh,13px);min-height:0}
+.brand{font-size:clamp(13px,1.8vw,21px);font-weight:1000;letter-spacing:.08em;color:#f2f5f4;text-align:center;text-shadow:0 2px 0 #000;margin:5px 0 1px;white-space:nowrap}
+.brand b{color:var(--green)}
+.key{position:relative;min-height:48px;padding:8px 5px;border-radius:15px;background:linear-gradient(180deg,#2c3034 0%,#1c1f22 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.15),inset 0 -1px 0 rgba(0,0,0,.8),0 4px 9px rgba(0,0,0,.55);border:1px solid #343a3e;color:#dce2e0;font-weight:950;letter-spacing:.055em;font-size:clamp(10px,1.25vw,14px);line-height:1.08;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:transform .08s,box-shadow .08s,border-color .12s,color .12s;overflow:visible}
+.key small{font-size:9px;letter-spacing:.1em;color:#9ba6a7;font-weight:700}
+.key:active,.key.pressed{transform:translateY(2px);box-shadow:inset 0 3px 8px rgba(0,0,0,.78),0 1px 2px #000}
+.key.active{border-color:#3e9b56;color:var(--green);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 13px rgba(92,255,122,.11),0 4px 9px rgba(0,0,0,.5)}
+.key.active:before{content:"";position:absolute;top:5px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.key.amber.active{border-color:#a77d20;color:var(--amber);box-shadow:0 0 14px rgba(255,200,61,.15),inset 0 1px 0 #ffffff25}
+.key.amber.active:before{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.key.red.active{border-color:#9e3138;color:#ff6970}
+.key.red.active:before{background:var(--red);box-shadow:0 0 8px var(--red)}
+.icon{font-size:clamp(15px,2vw,21px);line-height:1}
+.zoom-block{margin-top:auto;margin-bottom:auto;display:flex;flex-direction:column;align-items:center;gap:7px}
+.zoom-title{font-size:10px;font-weight:900;letter-spacing:.17em;color:#aab5b5}
+.rocker{width:100%;display:grid;grid-template-rows:1fr 1fr;gap:3px;background:#090b0c;padding:4px;border:1px solid #31373a;border-radius:16px;box-shadow:inset 0 3px 7px #000}
+.rocker .key{min-height:68px;font-size:19px}
+.zoom-scale{height:86px;width:100%;display:flex;align-items:center;justify-content:center;gap:6px;color:#c9d2d0;font-size:10px}
+.zoom-bar{height:72px;width:4px;background:#30383a;border-radius:5px;position:relative}
+.zoom-fill{position:absolute;bottom:0;left:0;right:0;height:0;background:var(--green);box-shadow:0 0 7px var(--green);border-radius:5px}
+.zoom-mark{font-variant-numeric:tabular-nums}
+.viewfinder{position:relative;min-width:0;min-height:0;overflow:hidden;align-self:stretch;border-radius:17px;border:1px solid #343b3e;background:#020303;box-shadow:inset 0 0 35px #000,0 5px 18px #0009}
+#mainCanvas{width:100%;height:100%;display:block;object-fit:contain;background:#010202}
+#cameraVideo{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none;left:-10px;top:-10px}
+#noCamera{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#596463;text-align:center;font-weight:800;letter-spacing:.12em;font-size:12px;padding:20px}
+.osd{position:absolute;inset:0;pointer-events:none;font-family:"Courier New",monospace;color:#d5efcf;text-shadow:0 0 4px #aaff9d88,0 1px 2px #000;font-size:clamp(9px,1.2vw,13px);letter-spacing:.06em;font-weight:700}
+.osd-top{position:absolute;top:12px;left:13px;right:13px;display:flex;justify-content:space-between;align-items:flex-start}
+.osd-left{display:flex;gap:9px;align-items:center}
+.tape-icon{width:23px;height:15px;border:1px solid #c3ddc1;border-radius:3px;position:relative}
+.tape-icon:before,.tape-icon:after{content:"";position:absolute;top:4px;width:4px;height:4px;border:1px solid #d9f5d2;border-radius:50%}
+.tape-icon:before{left:4px}.tape-icon:after{right:4px}
+.battery{width:21px;height:10px;border:1px solid #d2e9ca;border-radius:2px;position:relative;padding:1px}
+.battery:after{content:"";position:absolute;right:-4px;top:2px;width:2px;height:4px;background:#d2e9ca}
+.battery i{display:block;width:72%;height:100%;background:#b5efab}
+.osd-meta{text-align:right;line-height:1.55}
+.osd-meta .green{color:#8cff86}
+.osd-bottom{position:absolute;right:13px;bottom:12px;text-align:right;line-height:1.5}
+#recMark{color:var(--red);display:none}
+.osd.hidden{display:none}
+.flash-frame{position:absolute;inset:0;background:white;opacity:0;pointer-events:none;transition:opacity .07s}
+.flash-frame.fire{opacity:.92}
+.mid-buttons{justify-content:center}
+.fps-hd{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.fps-hd .key{min-height:53px}
+.fps-hd .key strong{font-size:15px}
+.mode-segment{display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:4px;background:#101214;border:1px solid #303639;border-radius:14px}
+.mode-segment .key{min-height:46px;border-radius:10px;font-size:10px}
+.shutter-wrap{margin-top:auto;margin-bottom:2px;display:grid;place-items:center;position:relative}
+#shutter{width:min(78px,100%);aspect-ratio:1.35;border-radius:50px;background:linear-gradient(180deg,#fffef5,#d5d9d5);border:3px solid #8c9694;box-shadow:inset 0 2px 4px #fff, inset 0 -3px 5px #a5aaa7,0 5px 11px #000b;display:grid;place-items:center;position:relative;transition:transform .12s}
+#shutter:after{content:"";width:17px;height:17px;border-radius:50%;background:#191d1e;box-shadow:inset 0 2px 3px #000}
+#shutter.video:after{background:#e52e38;box-shadow:0 0 8px #fa3440}
+#shutter.recording:after{animation:recPulse 1s steps(2,end) infinite}
+#shutter:active{transform:scale(.96)}
+#shutter:active:before{content:"";position:absolute;inset:-12px;border:2px solid #c8ded0;border-radius:50%;animation:ripple .6s ease-out}
+@keyframes recPulse{50%{opacity:.18}}
+@keyframes ripple{to{transform:scale(1.55);opacity:0}}
+.rec-label{font:900 10px "Courier New",monospace;color:var(--red);margin-top:7px;letter-spacing:.14em;min-height:12px;text-align:center}
+.status-line{font-size:9px;color:#748080;text-align:center;letter-spacing:.08em;margin-top:auto}
+.sheet-scrim{position:fixed;inset:0;z-index:20;background:#000a;display:none;align-items:center;justify-content:center;padding:calc(8px + var(--safe-t)) max(8px,env(safe-area-inset-right)) calc(8px + var(--safe-b)) max(8px,env(safe-area-inset-left));backdrop-filter:blur(3px)}
+.sheet-scrim.open{display:flex}
+.sheet{width:min(1100px,96vw);height:min(92dvh,700px);max-height:calc(100dvh - var(--safe-t) - var(--safe-b) - 16px);background:rgba(23,26,29,.97);border:1px solid #465054;border-radius:22px;box-shadow:0 18px 70px #000d,inset 0 1px 0 #ffffff15;display:flex;flex-direction:column;overflow:hidden;position:relative;animation:sheetIn .18s ease-out}
+@keyframes sheetIn{from{transform:translateY(12px);opacity:.6}to{transform:translateY(0);opacity:1}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+.sheet-head{height:58px;flex:0 0 58px;display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 20px;border-bottom:1px solid #ffffff14}
+.sheet-head h2{margin:0;font-size:22px;font-weight:950;letter-spacing:.02em}
+.close-sheet{width:44px;height:44px;border-radius:50%;background:#292e32;border:1px solid #465055;box-shadow:inset 0 1px 0 #ffffff20,0 3px 8px #0008;font-size:23px;color:#e9efed}
+.filter-layout{display:grid;grid-template-columns:minmax(180px,220px) minmax(0,1fr);flex:1;min-height:0}
+.group-list{border-right:1px solid #ffffff14;padding:10px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.group-row{min-height:56px;border-radius:12px;background:transparent;border:1px solid transparent;text-align:left;padding:8px 9px;display:grid;grid-template-columns:26px 1fr 12px;align-items:center;gap:7px}
+.group-row .gicon{font-size:17px;color:#a4b0b0;text-align:center}
+.group-row strong{display:block;font-size:14px}.group-row small{display:block;color:#849294;font-size:11px;margin-top:2px}
+.group-row:after{content:"›";font-size:20px;color:#788586}
+.group-row.selected{background:#1c2820;border-color:#459d57;box-shadow:inset 0 0 0 1px #5cff7a18}
+.group-row.selected .gicon,.group-row.selected strong{color:var(--green)}
+.filter-workspace{display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px;gap:9px}
+.preview-stage{flex:1;min-height:80px;border:1px solid #3d4749;border-radius:14px;background:#060808;overflow:hidden;position:relative;display:grid;place-items:center}
+#filterPreview{width:100%;height:100%;max-width:640px;object-fit:contain;display:block}
+.preview-label{position:absolute;left:10px;top:8px;font:700 10px "Courier New",monospace;color:#8aff98;text-shadow:0 1px 2px #000}
+.preset-strip{flex:0 0 104px;display:flex;gap:9px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 8px;scrollbar-width:thin}
+.preset{flex:0 0 112px;display:flex;flex-direction:column;gap:5px;padding:5px;border:1px solid #343e40;border-radius:10px;background:#1c2023;min-width:0;text-align:left}
+.preset.selected{border-color:#5cff7a;box-shadow:0 0 10px #5cff7a22}
+.preset canvas{width:100%;height:59px;object-fit:cover;background:#080a0b;border-radius:5px}
+.preset span{font-size:11px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#d4ddda}
+.drawer{position:absolute;left:calc(220px + 12px);right:12px;bottom:12px;height:38%;min-height:190px;max-height:320px;background:rgba(19,23,25,.985);border:1px solid #4b5759;border-radius:17px;box-shadow:0 -10px 30px #000b;display:none;flex-direction:column;z-index:2;overflow:hidden}
+.drawer.open{display:flex;animation:drawerIn .18s ease-out}
+@keyframes drawerIn{from{transform:translateY(12px);opacity:.5}to{transform:translateY(0);opacity:1}}
+.drawer-grip{width:40px;height:4px;background:#657174;border-radius:5px;margin:8px auto 3px;flex:0 0 auto}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;padding:3px 13px 8px;min-height:35px}
+.drawer-head strong{font-size:15px}
+.drawer-head button{background:#2a3033;border:1px solid #455052;border-radius:8px;padding:6px 11px;font-size:11px;font-weight:900;color:#cbd3d0}
+.tab-row{display:flex;gap:5px;padding:0 11px 7px;overflow-x:auto;flex:0 0 auto}
+.tab{white-space:nowrap;background:#242a2d;border:1px solid #40494b;border-radius:8px;padding:6px 9px;font-size:11px;font-weight:800;color:#aab6b4}
+.tab.selected{color:var(--green);border-color:#4eaa60;background:#1a2b1e}
+.slider-list{padding:4px 13px 9px;overflow:auto;flex:1}
+.slider-row{display:grid;grid-template-columns:minmax(90px,1.25fr) minmax(90px,2fr) 40px;align-items:center;gap:9px;min-height:35px;border-bottom:1px solid #ffffff0d}
+.slider-row label{font-size:12px;color:#d3dcda}
+.slider-row input{width:100%;accent-color:var(--green);height:24px;min-width:0}
+.slider-row output{font-size:11px;color:#a5b2af;text-align:right;font-variant-numeric:tabular-nums}
+.drawer-actions{display:flex;gap:8px;padding:8px 12px 10px;border-top:1px solid #ffffff14}
+.drawer-actions button{min-height:39px;border-radius:10px;font-size:12px;font-weight:950;letter-spacing:.07em;flex:1}
+.apply-btn{background:var(--green);color:#0a180d;box-shadow:0 0 12px #5cff7a22}
+.cancel-btn{background:#2b3033;border:1px solid #475154;color:#e0e6e3}
+.setting-body{padding:8px 22px 20px;overflow:auto;flex:1}
+.setting-section{margin:7px 0 3px;color:#88a096;font-size:12px;font-weight:900;letter-spacing:.13em;text-transform:none}
+.setting-row{min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:1px solid #ffffff12;padding:8px 2px}
+.setting-row .copy{min-width:0}.setting-row strong{display:block;font-size:15px}.setting-row small{display:block;color:#899597;font-size:12px;margin-top:3px}
+.switch{width:52px;height:30px;flex:0 0 52px;border-radius:20px;background:#343b3e;padding:3px;border:1px solid #4d5659;position:relative}
+.switch:after{content:"";display:block;width:22px;height:22px;border-radius:50%;background:#d8dfdc;transition:transform .16s}
+.switch[aria-checked=true]{background:#246c37;border-color:#4fb965}.switch[aria-checked=true]:after{transform:translateX(22px);background:#eaffec}
+.inline-range{padding:8px 0 12px 4px;display:none}.inline-range.show{display:block}.inline-range label{font-size:12px;color:#aab6b3;display:flex;justify-content:space-between}
+.inline-range input{width:100%;accent-color:var(--green)}
+.row-action{background:transparent;color:#e0e7e4;width:100%;text-align:left;display:flex;align-items:center;gap:12px;min-height:58px;padding:6px 2px}
+.row-action .icon{color:var(--green)}.confirm-inline{display:none;gap:8px;padding:8px 0 12px}.confirm-inline.show{display:flex}
+.confirm-inline button{padding:8px 16px;border-radius:8px;background:#28302c;border:1px solid #46564a;font-size:12px;font-weight:900}.confirm-inline .danger{background:#4b2528;border-color:#8b4248}
+.about-line{display:none;color:#aab8b3;font-size:13px;padding:11px 2px}.about-line.show{display:block}
+.quick-panel{position:absolute;right:8px;bottom:8px;z-index:8;background:#171c1e;border:1px solid #53605f;box-shadow:0 6px 24px #000b;border-radius:13px;padding:10px;width:min(210px,55vw);display:none}
+.quick-panel.open{display:block}
+.quick-panel strong{display:block;font-size:12px;margin-bottom:5px;color:var(--green)}
+.quick-panel label{display:block;font-size:10px;color:#aeb9b5;margin-top:7px}
+.quick-panel input{width:100%;accent-color:var(--green)}
+.toast{position:fixed;z-index:40;left:50%;bottom:calc(12px + var(--safe-b));transform:translate(-50%,12px);opacity:0;pointer-events:none;padding:9px 14px;border-radius:20px;background:#22292b;border:1px solid #536062;color:#dce8e2;font-size:12px;font-weight:800;box-shadow:0 5px 18px #000a;transition:.18s;white-space:nowrap}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+@media(max-height:430px){.key{min-height:44px;padding:5px 4px}.rail{gap:5px}.rocker .key{min-height:54px}.sheet{height:95dvh}.sheet-head{height:48px;flex-basis:48px}.preset-strip{flex-basis:82px}.preset canvas{height:44px}.drawer{height:40%;min-height:160px}.slider-row{min-height:29px}}
+@media(max-width:680px){#app{grid-template-columns:64px minmax(0,1fr) 66px 76px;gap:5px;padding-left:max(5px,env(safe-area-inset-left));padding-right:max(5px,env(safe-area-inset-right))}.brand{font-size:12px}.key{font-size:9px;border-radius:12px}.key small{font-size:8px}.filter-layout{grid-template-columns:150px minmax(0,1fr)}.group-list{padding:6px}.group-row{grid-template-columns:20px 1fr 8px;padding:6px;gap:3px}.group-row strong{font-size:12px}.group-row small{font-size:9px}.drawer{left:162px;right:8px;bottom:8px}.filter-workspace{padding:8px}.sheet{width:98vw;height:94dvh}.setting-body{padding:6px 14px 16px}.zoom-scale{font-size:9px}}
+@media(orientation:portrait){#app:after{content:"RVHS cần sử dụng ở chế độ ngang";position:fixed;inset:0;z-index:100;background:#0a0c0d;display:grid;place-items:center;text-align:center;padding:25px;color:var(--green);font-weight:900;letter-spacing:.1em}}
+</style>
+</head>
+<body>
+<video id="cameraVideo" autoplay muted playsinline></video>
+<main id="app" aria-label="RVHS camera">
+  <section class="rail left-rail">
+    <div class="brand">RVHS <b>CAM</b></div>
+    <button class="key" id="configButton" aria-label="Open Setting"><span class="icon">⚙</span>CONFIG</button>
+    <div class="zoom-block">
+      <div class="zoom-title">ZOOM</div>
+      <div class="rocker">
+        <button class="key" id="zoomIn" aria-label="Zoom in, hold T"><b>T</b></button>
+        <button class="key" id="zoomOut" aria-label="Zoom out, hold W"><b>W</b></button>
+      </div>
+      <div class="zoom-scale"><span class="zoom-mark" id="zoomValue">1.0x</span><span class="zoom-bar"><i class="zoom-fill" id="zoomFill"></i></span></div>
+      <small style="font-size:8px;color:#879394;letter-spacing:.06em">T IN / W OUT</small>
+    </div>
+  </section>
+  <section class="viewfinder" aria-label="Camera viewfinder">
+    <canvas id="mainCanvas"></canvas>
+    <div id="noCamera">CAMERA STARTING…</div>
+    <div class="osd" id="osd">
+      <div class="osd-top">
+        <div class="osd-left"><span class="tape-icon" aria-hidden="true"></span><span class="battery"><i></i></span><span id="batteryText">BAT</span></div>
+        <div class="osd-meta"><span class="green">TBC</span>　<span>LP</span><br><span id="timer">0:00:00</span><br><span id="recMark">● REC</span></div>
+      </div>
+      <div class="osd-bottom"><span id="osdDate">DEC 04 '26</span><br><span id="osdTime">PM 5:36</span></div>
+    </div>
+    <div class="flash-frame" id="flashFrame"></div>
+    <div class="quick-panel" id="quickPanel">
+      <strong>NIGHTSHOT TUNE</strong>
+      <label>Brightness <input id="quickGain" type="range" min="1" max="5" step=".05" value="2.4"></label>
+      <label>Noise <input id="quickNoise" type="range" min="0" max="1" step=".01" value=".22"></label>
+      <label>Glow <input id="quickGlow" type="range" min="0" max="1" step=".01" value=".45"></label>
+    </div>
+  </section>
+  <section class="rail mid-buttons">
+    <button class="key" id="osdButton" aria-pressed="true"><span class="icon">▤</span>OSD</button>
+    <button class="key" id="tuneButton"><span class="icon">☷</span>TUNE</button>
+    <button class="key active" id="fpsButton" aria-label="30 frames per second"><strong id="fpsNumber">30</strong>FPS</button>
+    <button class="key" id="qualityButton"><strong>HD</strong>HD</button>
+    <button class="key" id="filterButton"><span class="icon">◈</span>FILTER</button>
+    <div class="status-line" id="fpsStatus">TARGET 30</div>
+  </section>
+  <section class="rail right-rail">
+    <button class="key" id="switchButton"><span class="icon">⇄</span>SWITCH</button>
+    <button class="key amber" id="flashButton" aria-pressed="false"><span class="icon">ϟ</span>FLASH</button>
+    <button class="key" id="nightButton" aria-pressed="false"><span class="icon">☾</span>NIGHT<br>VISION</button>
+    <div class="shutter-wrap">
+      <button id="shutter" aria-label="Take photo"></button>
+      <div class="rec-label" id="recLabel"></div>
+    </div>
+    <div class="mode-segment" role="group" aria-label="Camera mode">
+      <button class="key selected active" id="photoMode" aria-pressed="true">PHOTO</button>
+      <button class="key" id="videoMode" aria-pressed="false">VIDEO</button>
+    </div>
+    <div class="status-line">RVHS 1.0</div>
+  </section>
+</main>
+
+<div class="sheet-scrim" id="filterScrim">
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="filterTitle">
+    <header class="sheet-head"><h2 id="filterTitle">Filter</h2><button class="close-sheet" id="closeFilter" aria-label="Close Filter">×</button></header>
+    <div class="filter-layout">
+      <nav class="group-list" id="groupList" aria-label="Filter groups"></nav>
+      <section class="filter-workspace">
+        <div class="preview-stage"><canvas id="filterPreview" width="640" height="360"></canvas><span class="preview-label" id="previewLabel">LIVE FILTER PREVIEW</span></div>
+        <div class="preset-strip" id="presetStrip" aria-label="Filter presets"></div>
+      </section>
+    </div>
+    <section class="drawer" id="drawer" aria-label="Filter parameters">
+      <div class="drawer-grip"></div>
+      <div class="drawer-head"><strong id="drawerTitle">Filter controls</strong><button id="resetFilter">RESET</button></div>
+      <div class="tab-row" id="tabRow"></div>
+      <div class="slider-list" id="sliderList"></div>
+      <div class="drawer-actions"><button class="cancel-btn" id="cancelFilter">CANCEL</button><button class="apply-btn" id="applyFilter">APPLY</button></div>
+    </section>
+  </section>
+</div>
+
+<div class="sheet-scrim" id="settingScrim">
+  <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingTitle">
+    <header class="sheet-head"><h2 id="settingTitle">Setting</h2><button class="close-sheet" id="closeSetting" aria-label="Close Setting">×</button></header>
+    <div class="setting-body">
+      <div class="setting-section">Camera</div>
+      <div class="setting-row" data-toggle-row="separate"><div class="copy"><strong>Flash and Night Vision separate</strong><small>Bật hai chế độ độc lập với nhau</small></div><button class="switch" id="separateToggle" role="switch" aria-checked="true" aria-label="Flash and Night Vision separate"></button></div>
+      <div class="setting-row" data-toggle-row="fisheye"><div class="copy"><strong>Fisheye</strong><small>Distortion quang học mô phỏng</small></div><button class="switch" id="fisheyeToggle" role="switch" aria-checked="false" aria-label="Fisheye"></button></div>
+      <div class="inline-range" id="fisheyeRange"><label>Strength <output id="fishValue">0.35</output></label><input id="fishSlider" type="range" min="0" max="1" step=".01" value=".35"></div>
+      <div class="setting-section">Look</div>
+      <div class="setting-row"><div class="copy"><strong>VHS tape ambience</strong><small>Hạt băng và tiếng rè nhẹ</small></div><button class="switch" id="ambienceToggle" role="switch" aria-checked="false" aria-label="VHS tape ambience"></button></div>
+      <div class="setting-row"><button class="row-action" id="resetTracking"><span class="icon">↺</span><span><strong>Reset Tracking + Noise</strong><small>Đặt lại thông số nhiễu và tracking</small></span></button></div>
+      <div class="confirm-inline" id="resetConfirm"><button class="danger" id="confirmReset">Reset</button><button id="cancelReset">Cancel</button></div>
+      <div class="setting-section">About</div>
+      <div class="setting-row"><button class="row-action" id="aboutButton"><span class="icon">ⓘ</span><span><strong>About</strong><small>Thông tin ứng dụng</small></span></button></div>
+      <div class="about-line" id="aboutLine">RVHS Camera · Version 1.0</div>
+    </div>
+  </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id);};
+var video=$("cameraVideo"),canvas=$("mainCanvas"),filterPreview=$("filterPreview");
+var gl=null,thumbGl=null,program=null,thumbProgram=null,videoTexture=null,thumbTexture=null;
+var stream=null,track=null,mediaRecorder=null,recordedChunks=[];
+var state={fps:30,zoom:1,facing:"environment",torch:false,night:false,flash:false,mode:"photo",recording:false,seconds:0,activeFilter:"ntsc-default",previewFilter:"ntsc-default",separate:true,fisheye:false,fisheyeStrength:.35,ambience:false,osd:true,quality:"HD"};
+var stored={};
+try{stored=JSON.parse(localStorage.getItem("rvhs-settings")||"{}")||{};}catch(e){stored={};}
+Object.keys(stored).forEach(function(k){if(k==="separate"||k==="fisheye"||k==="fisheyeStrength"||k==="ambience")state[k]=stored[k];});
+var toastTimer=null,rafId=0,lastRender=0,recordTimer=null,zoomTimer=null,zoomDirection=0,previewTimer=null,thumbCursor=0,filterSnapshot=null,filterTab="Tracking";
+var groupDefs=[
+ {id:"ntsc",name:"NTSC (Default)",count:"1 look",icon:"▣",items:[{id:"ntsc-default",name:"NTSC Default",mode:0}]},
+ {id:"looks",name:"NTSCRT Looks",count:"46 presets",icon:"◉",items:[]},
+ {id:"digital",name:"Digital Video",count:"6 formats",icon:"▤",items:[]},
+ {id:"vcr",name:"Glitch / VCR",count:"37 controls",icon:"▥",items:[{id:"vcr-tape",name:"VCR Tape",mode:2}]},
+ {id:"crt",name:"CRT Shader",count:"7 shaders",icon:"▦",items:[]},
+ {id:"night",name:"Sony NightShot Plus",count:"Night Vision",icon:"☾",items:[{id:"nightshot-plus",name:"NightShot Plus",mode:1}]}
+];
+var lookNames=["VHS 1987","VHS Soft","VHS Warm","VHS Cool","Broadcast 90s","News Archive","Home Movie","Camcorder 1994","Super VHS","Tape Fade","Tape Bleach","Analog Green","Analog Blue","Studio NTSC","Night Tape","PAL Transfer","Composite Soft","Composite Sharp","CRT Warm","CRT Cool","Retro Film","Low Contrast","High Contrast","Muted Tape","Color Ghost","Chroma Drift","Luma Smear","Tracking Light","Tracking Heavy","Tape Grain","Tape Dust","Magnetic Lines","Color Bars","Late Night","Old TV","Camcorder Gold","Camcorder Blue","Documentary","Security Feed","MiniDV Mix","Broadcast Clean","Cinema Tube","Soft Scan","Hard Scan","Mono Tape","Archive Master"];
+lookNames.forEach(function(n,i){groupDefs[1].items.push({id:"look-"+String(i+1).padStart(2,"0"),name:n,mode:3,index:i});});
+["MiniDV","Digital8","DV 480i","DVD 480p","D1 Broadcast","Digital Clean"].forEach(function(n,i){groupDefs[2].items.push({id:"digital-"+(i+1),name:n,mode:4,index:i});});
+["Aperture Grille","Shadow Mask","Slot Mask","Fine Scanline","Soft Bloom","Curved Glass","Clean CRT"].forEach(function(n,i){groupDefs[4].items.push({id:"crt-"+(i+1),name:n,mode:6,index:i});});
+var activeGroup="ntsc";
+var defaultParams={
+ "ntsc-default":{},
+ "nightshot-plus":{gain:2.4,noise:.22,glow:.45,vignette:.18,scanline:.12,intensity:1},
+ "vcr-tape":{tracking:.32,noise:.24,chroma:.28,jitter:.18,headSwitch:.2,contrast:.78,saturation:.88,vignette:.18,scanline:.35,dropouts:.12,grain:.18,colorShift:.14,verticalHold:.1,horizontalWobble:.12,tapeDirt:.15,edgeNoise:.12,ghosting:.2,lumaSmear:.18,headNoise:.16,trackingDrift:.12,streaks:.2,whiteNoise:.1,blackNoise:.1,chromaNoise:.16,signalLoss:.08,tear:.1,roll:.06,blur:.14,sharpness:.3,brightness:.5,hue:.5,redBleed:.12,blueBleed:.12,fieldBlend:.18,lineJitter:.12,noiseGate:.1},
+};
+var filterStates={};
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function baseFor(id){
+ if(defaultParams[id])return clone(defaultParams[id]);
+ if(id.indexOf("look-")===0){var n=Number(id.split("-")[1])-1;return {tracking:.08+(n%6)*.035,noise:.12+(n%5)*.035,chroma:.12+(n%7)*.025,jitter:.05+(n%4)*.04,contrast:.7+(n%6)*.06,saturation:.55+(n%8)*.07,scanline:.08+(n%4)*.08,vignette:.08+(n%5)*.035,colorShift:(n%5)*.025,glow:.1+(n%3)*.06};}
+ if(id.indexOf("digital-")===0){var d=Number(id.split("-")[1]);return {noise:.04+d*.015,chroma:.06+d*.025,tracking:.02*d,jitter:.01*d,contrast:.74+d*.035,saturation:.7+d*.04,scanline:d%2?.18:.04,vignette:.04,glow:.06};}
+ if(id.indexOf("crt-")===0){var c=Number(id.split("-")[1]);return {curvature:.1+c*.09,scanline:.2+c*.08,mask:.1+c*.1,bloom:.12+c*.07,vignette:.16,contrast:.85,saturation:.9,glow:.25};}
+ return {};
+}
+function paramsFor(id){if(!filterStates[id])filterStates[id]=baseFor(id);return filterStates[id];}
+function saveSettings(){try{localStorage.setItem("rvhs-settings",JSON.stringify({separate:state.separate,fisheye:state.fisheye,fisheyeStrength:state.fisheyeStrength,ambience:state.ambience}));}catch(e){}}
+function toast(msg){var n=$("toast");n.textContent=msg;n.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(function(){n.classList.remove("show");},1800);}
+function buzz(){try{if(navigator.vibrate)navigator.vibrate(10);}catch(e){}}
+function bindKey(button,fn){button.addEventListener("click",function(e){buzz();fn(e);});}
+function setButton(id,on){$(id).classList.toggle("active",!!on);$(id).setAttribute("aria-pressed",String(!!on));}
+function formatTime(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60),sec=s%60;return h+":"+String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");}
+function updateClock(){var d=new Date(),month=d.toLocaleString("en-US",{month:"short"}).toUpperCase(),day=String(d.getDate()).padStart(2,"0"),year=String(d.getFullYear()).slice(-2),h=d.getHours(),suffix=h>=12?"PM":"AM",h12=h%12||12,min=String(d.getMinutes()).padStart(2,"0");$("osdDate").textContent=month+" "+day+" '"+year;$("osdTime").textContent=suffix+" "+h12+":"+min;}
+function updateZoomUI(){$("zoomValue").textContent=state.zoom.toFixed(1)+"x";$("zoomFill").style.height=((state.zoom-1)/5*100)+"%";}
+function updateOSD(){updateClock();$("timer").textContent=formatTime(state.seconds);$("recMark").style.display=state.recording?"block":"none";$("osd").classList.toggle("hidden",!state.osd);$("recLabel").textContent=state.recording?"● REC":" ";}
+
+var vertexSource="attribute vec2 aPosition; varying vec2 vUv; void main(){vUv=(aPosition+1.0)*0.5; gl_Position=vec4(aPosition,0.0,1.0);}";
+var fragmentSource="precision mediump float; varying vec2 vUv; uniform sampler2D uTexture; uniform vec2 uResolution; uniform float uTime; uniform float uZoom; uniform float uFisheye; uniform float uP[16]; uniform int uMode; uniform float uAmbience; float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} void main(){vec2 uv=(vUv-0.5)/max(1.0,uZoom)+0.5; vec2 centered=uv-0.5; float fish=uFisheye*uP[8]; if(fish>0.001){float r=length(centered);uv=0.5+centered*(1.0+fish*r*r);} if(uv.x<0.0||uv.x>1.0||uv.y<0.0||uv.y>1.0){gl_FragColor=vec4(0.0,0.0,0.0,1.0);return;} vec3 col=texture2D(uTexture,uv).rgb; float lum=dot(col,vec3(0.299,0.587,0.114)); float noiseAmt=clamp(uP[2]+uAmbience*0.12,0.0,1.0); float n=hash(floor(uv*uResolution+uTime*vec2(17.0,23.0)))-0.5; float scan=sin(uv.y*uResolution.y*3.14159); float vign=1.0-uP[4]*smoothstep(0.18,0.72,length(centered)); if(uMode==1){float gain=max(0.2,uP[1]);float night=pow(clamp(lum*gain,0.0,1.0),0.62);float halo=0.0;halo+=texture2D(uTexture,uv+vec2(0.002,0.0)).r;halo+=texture2D(uTexture,uv-vec2(0.002,0.0)).r;halo+=texture2D(uTexture,uv+vec2(0.0,0.002)).r;halo+=texture2D(uTexture,uv-vec2(0.0,0.002)).r;halo=max(0.0,halo*0.25-lum)*uP[3]*1.7;float green=clamp(night+halo,0.0,1.25);col=vec3(green*0.035,green,green*0.16);float bright=smoothstep(.72,1.0,green);col=mix(col,vec3(.72,1.0,.78),bright*.82);col+=n*noiseAmt*.13;col*=vign;col*=1.0+0.012*sin(uTime*2.7);col*=1.0-uP[9]*.16*(.5+.5*scan);}else if(uMode==2||uMode==3){float wobble=(hash(vec2(floor(uTime*19.0),floor(uv.y*48.0)))-.5)*uP[5]*.012;uv.x+=wobble+sin(uv.y*45.0+uTime*2.0)*uP[7]*.0018;vec3 shifted=texture2D(uTexture,uv+vec2(uP[6]*.007,0.0)).rgb;col=mix(col,shifted,uP[6]*.42);col.r+=n*noiseAmt*.22;col.g+=n*noiseAmt*.16;col.b+=n*noiseAmt*.22;float line=sin(uv.y*uResolution.y*3.14159);col*=1.0-uP[9]*.17*(.5+.5*line);col=mix(vec3(lum),col,clamp(uP[13],0.0,1.5));col=(col-.5)*max(.2,uP[12]+.4)+.5;col*=vign;if(uP[10]>.01){float tear=step(.992,hash(vec2(floor(uTime*5.0),floor(uv.y*80.0))));col=mix(col,vec3(1.0),tear*uP[10]*.6);}}else if(uMode==4){col=mix(vec3(lum),col,clamp(uP[13],0.0,1.4));col=(col-.5)*max(.3,uP[12]+.45)+.5;col+=n*noiseAmt*.06;col*=1.0-uP[9]*.11*(.5+.5*scan);col*=vign;}else if(uMode==5){float j=(hash(vec2(floor(uTime*30.0),floor(uv.y*90.0)))-.5)*uP[7]*.035;uv.x=fract(uv.x+j);col=texture2D(uTexture,uv).rgb;float glitch=step(.965,hash(vec2(floor(uTime*9.0),floor(uv.y*120.0))))*uP[5];col=mix(col,col.gbr,glitch*.75);col+=n*noiseAmt*.35;col*=vign;}else if(uMode==6){float curve=uP[8]*.18;vec2 cu=centered;vec2 cuv=.5+cu*(1.0+curve*dot(cu,cu)*4.0);col=texture2D(uTexture,clamp(cuv,0.001,.999)).rgb;float line=sin(uv.y*uResolution.y*3.14159);col*=1.0-uP[9]*.25*(.5+.5*line);float mask=mod(floor(uv.x*uResolution.x),3.0);col*=1.0-uP[10]*.12*(mask==1.0?1.0:0.0);col+=max(col-vec3(.72),0.0)*uP[11];col*=vign;}if(uMode!=1){col=mix(col,vec3(dot(col,vec3(.299,.587,.114))),uP[15]*.35);if(uAmbience>.0){col+=n*uAmbience*.08;}}gl_FragColor=vec4(clamp(col,0.0,1.0),1.0);}";
+var uniformNames=["uResolution","uTime","uZoom","uFisheye","uP[0]","uMode","uAmbience"];
+function compileShader(context,type,source){var s=context.createShader(type);context.shaderSource(s,source);context.compileShader(s);if(!context.getShaderParameter(s,context.COMPILE_STATUS))throw new Error(context.getShaderInfoLog(s)||"Shader compile failed");return s;}
+function createPipeline(target){var context=target.getContext("webgl",{alpha:false,antialias:false,preserveDrawingBuffer:false,powerPreference:"high-performance"});if(!context)return null;var p=context.createProgram();context.attachShader(p,compileShader(context,context.VERTEX_SHADER,vertexSource));context.attachShader(p,compileShader(context,context.FRAGMENT_SHADER,fragmentSource));context.linkProgram(p);if(!context.getProgramParameter(p,context.LINK_STATUS))throw new Error(context.getProgramInfoLog(p)||"WebGL link failed");context.useProgram(p);var buffer=context.createBuffer();context.bindBuffer(context.ARRAY_BUFFER,buffer);context.bufferData(context.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),context.STATIC_DRAW);var loc=context.getAttribLocation(p,"aPosition");context.enableVertexAttribArray(loc);context.vertexAttribPointer(loc,2,context.FLOAT,false,0,0);var tex=context.createTexture();context.bindTexture(context.TEXTURE_2D,tex);context.texParameteri(context.TEXTURE_2D,context.TEXTURE_MIN_FILTER,context.LINEAR);context.texParameteri(context.TEXTURE_2D,context.TEXTURE_MAG_FILTER,context.LINEAR);context.texParameteri(context.TEXTURE_2D,context.TEXTURE_WRAP_S,context.CLAMP_TO_EDGE);context.texParameteri(context.TEXTURE_2D,context.TEXTURE_WRAP_T,context.CLAMP_TO_EDGE);return {gl:context,program:p,texture:tex,buffer:buffer};}
+try{var pipeline=createPipeline(canvas);if(pipeline){gl=pipeline.gl;program=pipeline.program;videoTexture=pipeline.texture;}}catch(err){toast("WebGL init error");}
+try{var thumbPipeline=createPipeline(document.createElement("canvas"));if(thumbPipeline){thumbGl=thumbPipeline.gl;thumbProgram=thumbPipeline.program;thumbTexture=thumbPipeline.texture;}}catch(err){}
+function uniform(context,p,name){return context.getUniformLocation(p,name);}
+function modeFor(id){if(id==="nightshot-plus")return 1;if(id==="vcr-tape")return 2;if(id.indexOf("look-")===0)return 3;if(id.indexOf("digital-")===0)return 4;if(id.indexOf("crt-")===0)return 6;return 0;}
+function shaderParams(p){var noise=(p.noise||0)+(p.grain||0)*.45+(p.chromaNoise||0)*.35+(p.staticNoise||0)*.35+(p.tapeDirt||0)*.2;var tracking=(p.tracking||0)+(p.trackingDrift||0)*.25+(p.signalLoss||0)*.2;var chroma=(p.chroma||0)+(p.chromaBleed||0)*.45+(p.redBleed||0)*.25+(p.blueBleed||0)*.25;var jitter=(p.jitter||0)+(p.lineJitter||0)*.3+(p.verticalJitter||0)*.3+(p.horizontalWobble||0)*.25;var head=(p.headSwitch||0)+(p.headNoise||0)*.2+(p.dropouts||0)*.2;var contrast=p.contrast==null?.7:p.contrast;var sat=p.saturation==null?.85:p.saturation;var gain=p.gain==null?2.4:p.gain;var glow=p.glow==null?(p.bloom==null?.3:p.bloom):p.glow;var vign=p.vignette==null?.15:p.vignette;var scan=p.scanline==null?.1:p.scanline;var curve=p.curvature==null?(p.fisheye||0):p.curvature;var mask=p.mask||0;var bloom=p.bloom||0;var hue=p.colorShift||0;return new Float32Array([p.intensity==null?1:p.intensity,gain,Math.min(1,noise),glow,vign,Math.min(1,tracking),Math.min(1,chroma),Math.min(1,jitter),Math.min(1,curve),Math.min(1,scan),Math.min(1,mask),Math.min(1,bloom),contrast,sat,head,Math.min(1,hue)]);}
+function renderFilter(target,frame,filterId,params,time,zoom,fish,ambience){if(!target||!frame||frame.readyState<2)return;var c=target.gl;var p=target.program;c.viewport(0,0,target.width||target.canvas.width,target.height||target.canvas.height);c.useProgram(p);c.activeTexture(c.TEXTURE0);c.bindTexture(c.TEXTURE_2D,target.texture);try{c.pixelStorei(c.UNPACK_FLIP_Y_WEBGL,true);c.texImage2D(c.TEXTURE_2D,0,c.RGBA,c.RGBA,c.UNSIGNED_BYTE,frame);}catch(e){return;}c.uniform1i(uniform(c,p,"uTexture"),0);c.uniform2f(uniform(c,p,"uResolution"),target.canvas.width,target.canvas.height);c.uniform1f(uniform(c,p,"uTime"),time);c.uniform1f(uniform(c,p,"uZoom"),zoom||1);c.uniform1f(uniform(c,p,"uFisheye"),fish?1:0);c.uniform1fv(uniform(c,p,"uP[0]"),shaderParams(params));c.uniform1i(uniform(c,p,"uMode"),modeFor(filterId));c.uniform1f(uniform(c,p,"uAmbience"),ambience?1:0);c.drawArrays(c.TRIANGLE_STRIP,0,4);}
+var mainTarget=null,thumbTarget=null;
+function targetFromPipeline(pipeline,can){if(!pipeline)return null;return {gl:pipeline.gl,program:pipeline.program,texture:pipeline.texture,canvas:can,get width(){return can.width;},get height(){return can.height;}};}
+mainTarget=targetFromPipeline(pipeline,canvas);if(thumbPipeline)thumbTarget=targetFromPipeline(thumbPipeline,thumbPipeline.gl.canvas);
+function currentStateParams(id){return paramsFor(id);}
+function drawMain(timestamp){if(!gl||!mainTarget||video.readyState<2)return;var w=video.videoWidth||640,h=video.videoHeight||480;if(!canvas.width||!canvas.height){canvas.width=Math.min(1440,w);canvas.height=Math.round(canvas.width*h/w);}var p=paramsFor(state.activeFilter);renderFilter(mainTarget,video,state.activeFilter,p,timestamp/1000,state.zoom,state.fisheye,state.ambience);$("noCamera").style.display="none";}
+function loop(ts){rafId=requestAnimationFrame(loop);var interval=1000/state.fps;if(ts-lastRender+0.5<interval)return;lastRender=ts;drawMain(ts);if($("filterScrim").classList.contains("open")){var c=filterPreview.getContext("2d");try{c.drawImage(canvas,0,0,filterPreview.width,filterPreview.height);}catch(e){}}}
+function startRender(){if(!rafId)rafId=requestAnimationFrame(loop);}
+async function stopCamera(){if(stream){stream.getTracks().forEach(function(t){t.stop();});stream=null;}track=null;video.srcObject=null;}
+async function startCamera(facing,requestedFps){await stopCamera();state.facing=facing||state.facing;var fps=requestedFps||state.fps;var base={audio:true,video:{facingMode:{ideal:state.facing},width:{ideal:1920},height:{ideal:1080},frameRate:{exact:fps}}};try{stream=await navigator.mediaDevices.getUserMedia(base);}catch(e){if(e.name==="OverconstrainedError"||e.name==="ConstraintNotSatisfiedError"){toast("Camera không hỗ trợ "+fps+" FPS");return false;}try{base.video.frameRate={ideal:fps,max:fps};stream=await navigator.mediaDevices.getUserMedia(base);}catch(err){toast("Không mở được camera: "+err.name);return false;}}video.srcObject=stream;try{await video.play();}catch(e){}track=stream.getVideoTracks()[0]||null;var actual=track&&track.getSettings?track.getSettings().frameRate:null;if(actual&&Math.round(actual)!==fps){$("fpsStatus").textContent="ACTUAL "+Math.round(actual)+" FPS";toast("Máy đang cấp "+Math.round(actual)+" FPS, không thể ép "+fps);}else{$("fpsStatus").textContent="LOCKED "+fps+" FPS";}applyTorchState();startRender();return true;}
+async function setFPS(fps){var old=state.fps;state.fps=fps;var ok=await startCamera(state.facing,fps);if(!ok){state.fps=old;$("fpsNumber").textContent=old;$("fpsStatus").textContent="TARGET "+old;return;}$("fpsNumber").textContent=String(fps);$("fpsStatus").textContent="LOCKED "+fps+" FPS";}
+async function applyTorchState(){if(!track||!track.applyConstraints)return;var shouldOn=state.flash||(state.night&&!state.separate);try{await track.applyConstraints({advanced:[{torch:!!shouldOn}]});state.torch=shouldOn;setButton("flashButton",state.flash);setButton("nightButton",state.night);}catch(e){if(shouldOn)toast("Đèn flash không được hỗ trợ bởi camera đang dùng");}}
+async function toggleTorch(){state.flash=!state.flash;await applyTorchState();setButton("flashButton",state.flash);toast(state.flash?"FLASH ON":"FLASH OFF");}
+function setNight(on){state.night=on;setButton("nightButton",on);var panel=$("quickPanel");if(!on)panel.classList.remove("open");if(!state.separate){state.flash=false;applyTorchState();}if(on){state.activeFilter="nightshot-plus";state.previewFilter=state.activeFilter;selectGroup("night",false);toast("SONY NIGHTSHOT PLUS ON");}else{if(state.activeFilter==="nightshot-plus")state.activeFilter="ntsc-default";state.previewFilter=state.activeFilter;toast("NIGHT VISION OFF");} }
+var zoomMin=1,zoomMax=6;
+function updateZoom(value){state.zoom=Math.max(zoomMin,Math.min(zoomMax,value));updateZoomUI();if(track&&track.getCapabilities){try{var cap=track.getCapabilities();if(cap.zoom){var z=Math.max(cap.zoom.min,Math.min(cap.zoom.max,state.zoom));track.applyConstraints({advanced:[{zoom:z}]});}}catch(e){}}}
+function zoomHold(dir){zoomDirection=dir;clearInterval(zoomTimer);zoomTimer=setInterval(function(){updateZoom(state.zoom+zoomDirection*.045);},55);}
+function endZoom(){clearInterval(zoomTimer);zoomTimer=null;zoomDirection=0;}
+["zoomIn","zoomOut"].forEach(function(id){var b=$(id),dir=id==="zoomIn"?1:-1;b.addEventListener("pointerdown",function(e){e.preventDefault();buzz();zoomHold(dir);});["pointerup","pointercancel","pointerleave"].forEach(function(ev){b.addEventListener(ev,endZoom);});});
+function capturePhoto(){if(!stream||video.readyState<2){toast("Camera chưa sẵn sàng");return;}$("flashFrame").classList.add("fire");setTimeout(function(){$("flashFrame").classList.remove("fire");},70);var a=document.createElement("a");a.download="RVHS_"+Date.now()+".png";a.href=canvas.toDataURL("image/png");a.click();toast("PHOTO SAVED");}
+function startRecording(){if(!canvas.captureStream){toast("Canvas recording không hỗ trợ");return;}try{var out=canvas.captureStream(state.fps);if(stream)stream.getAudioTracks().forEach(function(t){out.addTrack(t);});var mime=MediaRecorder.isTypeSupported("video/webm;codecs=vp9")?"video/webm;codecs=vp9":"video/webm";mediaRecorder=new MediaRecorder(out,{mimeType:mime,videoBitsPerSecond:8000000});recordedChunks=[];mediaRecorder.ondataavailable=function(e){if(e.data&&e.data.size)recordedChunks.push(e.data);};mediaRecorder.onstop=function(){var blob=new Blob(recordedChunks,{type:mime}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="RVHS_"+Date.now()+".webm";a.click();setTimeout(function(){URL.revokeObjectURL(url);},3000);};mediaRecorder.start(500);state.recording=true;state.seconds=0;recordTimer=setInterval(function(){state.seconds++;updateOSD();},1000);$("shutter").classList.add("recording");$("shutter").classList.add("video");updateOSD();toast("● REC");}catch(e){toast("Không thể bắt đầu quay");}}
+function stopRecording(){if(mediaRecorder&&mediaRecorder.state!=="inactive")mediaRecorder.stop();state.recording=false;clearInterval(recordTimer);recordTimer=null;$("shutter").classList.remove("recording");updateOSD();toast("RECORD SAVED");}
+function setMode(mode){state.mode=mode;$("photoMode").classList.toggle("active",mode==="photo");$("videoMode").classList.toggle("active",mode==="video");$("photoMode").setAttribute("aria-pressed",String(mode==="photo"));$("videoMode").setAttribute("aria-pressed",String(mode==="video"));$("shutter").classList.toggle("video",mode==="video");if(mode==="photo"&&state.recording)stopRecording();$("shutter").setAttribute("aria-label",mode==="photo"?"Take photo":"Start or stop video");}
+function takeAction(){buzz();if(state.mode==="photo")capturePhoto();else if(state.recording)stopRecording();else startRecording();}
+
+function groupById(id){for(var i=0;i<groupDefs.length;i++)if(groupDefs[i].id===id)return groupDefs[i];return groupDefs[0];}
+function nameFor(id){for(var i=0;i<groupDefs.length;i++)for(var j=0;j<groupDefs[i].items.length;j++)if(groupDefs[i].items[j].id===id)return groupDefs[i].items[j].name;return "NTSC Default";}
+function groupForFilter(id){for(var i=0;i<groupDefs.length;i++)for(var j=0;j<groupDefs[i].items.length;j++)if(groupDefs[i].items[j].id===id)return groupDefs[i].id;return "ntsc";}
+function selectGroup(groupId,openDrawer){activeGroup=groupId;var g=groupById(groupId);$("groupList").querySelectorAll(".group-row").forEach(function(b){b.classList.toggle("selected",b.dataset.group===groupId);});if(g.items.length){state.previewFilter=g.items[0].id;renderPresets();if(openDrawer!==false)openParameterDrawer(state.previewFilter);} }
+function renderGroups(){var host=$("groupList");host.innerHTML="";groupDefs.forEach(function(g){var b=document.createElement("button");b.className="group-row";b.dataset.group=g.id;b.innerHTML='<span class="gicon">'+g.icon+'</span><span><strong></strong><small></small></span>';b.querySelector("strong").textContent=g.name;b.querySelector("small").textContent=g.count;b.addEventListener("click",function(){buzz();selectGroup(g.id,true);});host.appendChild(b);});}
+function renderPresets(){var strip=$("presetStrip");strip.innerHTML="";var group=groupById(activeGroup);group.items.forEach(function(item){var b=document.createElement("button");b.className="preset"+(item.id===state.previewFilter?" selected":"");var c=document.createElement("canvas");c.width=160;c.height=90;c.setAttribute("aria-label",item.name+" thumbnail");var label=document.createElement("span");label.textContent=item.name;b.appendChild(c);b.appendChild(label);b.addEventListener("click",function(){buzz();state.previewFilter=item.id;renderPresets();openParameterDrawer(item.id);});strip.appendChild(b);});thumbCursor=0;}
+var controlDefs={
+ "nightshot-plus":[["Brightness","gain",1,5,2.4],["Noise","noise",0,1,.22],["Glow","glow",0,1,.45],["Vignette","vignette",0,.8,.18],["Scanline","scanline",0,1,.12]],
+ "vcr-tape":[
+  ["tracking","tracking",0,1,.32,"Tracking"],["tracking drift","trackingDrift",0,1,.12,"Tracking"],["vertical hold","verticalHold",0,1,.1,"Tracking"],["line jitter","lineJitter",0,1,.12,"Tracking"],["horizontal wobble","horizontalWobble",0,1,.12,"Tracking"],["signal loss","signalLoss",0,1,.08,"Tracking"],["roll","roll",0,1,.06,"Tracking"],["vertical tear","tear",0,1,.1,"Tracking"],
+  ["noise","noise",0,1,.24,"Noise"],["grain","grain",0,1,.18,"Noise"],["chroma noise","chromaNoise",0,1,.16,"Noise"],["dropouts","dropouts",0,1,.12,"Noise"],["tape dirt","tapeDirt",0,1,.15,"Noise"],["head noise","headNoise",0,1,.16,"Noise"],["white noise","whiteNoise",0,1,.1,"Noise"],["black noise","blackNoise",0,1,.1,"Noise"],
+  ["chroma bleed","chroma",0,1,.28,"Color"],["saturation","saturation",0,1.5,.88,"Color"],["contrast","contrast",0,1.5,.78,"Color"],["hue","hue",0,1,.5,"Color"],["color shift","colorShift",0,1,.14,"Color"],["red bleed","redBleed",0,1,.12,"Color"],["blue bleed","blueBleed",0,1,.12,"Color"],["luma smear","lumaSmear",0,1,.18,"Color"],
+  ["head switching","headSwitch",0,1,.2,"Geometry"],["curvature","curvature",0,1,.0,"Geometry"],["ghosting","ghosting",0,1,.2,"Geometry"],["blur","blur",0,1,.14,"Geometry"],["sharpness","sharpness",0,1,.3,"Geometry"],["field blend","fieldBlend",0,1,.18,"Geometry"],["streaks","streaks",0,1,.2,"Geometry"],["scanlines","scanline",0,1,.35,"Geometry"],
+  ["noise gate","noiseGate",0,1,.1,"Tape"],["edge noise","edgeNoise",0,1,.12,"Tape"],["tracking dropout","dropouts",0,1,.12,"Tape"],["tape contrast","contrast",0,1.5,.78,"Tape"],["tape ambience","grain",0,1,.18,"Tape"]
+ ],
+ "crt":[["Curvature","curvature",0,1,.45],["Scanline","scanline",0,1,.55],["Mask","mask",0,1,.5],["Bloom","bloom",0,1,.45],["Vignette","vignette",0,1,.16],["Contrast","contrast",0,1.5,.85],["Saturation","saturation",0,1.5,.9]]
+};
+var tabsById={"vcr-tape":["Tracking","Noise","Color","Geometry","Tape"]};
+function openFilterSheet(){ $("filterScrim").classList.add("open");renderGroups();activeGroup=groupForFilter(state.activeFilter);selectGroup(activeGroup,false);state.previewFilter=state.activeFilter;renderPresets();startPreviewUpdates();}
+function closeFilterSheet(){ $("filterScrim").classList.remove("open");$("drawer").classList.remove("open");clearInterval(previewTimer);previewTimer=null; }
+function openParameterDrawer(id){state.previewFilter=id;filterSnapshot={id:id,params:clone(paramsFor(id)),previous:state.activeFilter};$("drawerTitle").textContent=nameFor(id);$("drawer").classList.add("open");var tabs=tabsById[id]||[];var tabRow=$("tabRow");tabRow.innerHTML="";tabs.forEach(function(t){var b=document.createElement("button");b.className="tab"+(t===filterTab?" selected":"");b.textContent=t;b.addEventListener("click",function(){filterTab=t;renderParameterSliders(id);});tabRow.appendChild(b);});tabRow.style.display=tabs.length?"flex":"none";if(tabs.length&&!tabs.includes(filterTab))filterTab=tabs[0];renderParameterSliders(id);}
+function controlListFor(id){var list=controlDefs[id]||[];return list.filter(function(row){return !row[5]||row[5]===filterTab;});}
+function renderParameterSliders(id){var host=$("sliderList");host.innerHTML="";var defs=controlListFor(id),p=paramsFor(id);defs.forEach(function(row){var wrap=document.createElement("div");wrap.className="slider-row";var lab=document.createElement("label");lab.textContent=row[0];var input=document.createElement("input");input.type="range";input.min=row[2];input.max=row[3];input.step=".01";input.value=p[row[1]]==null?row[4]:p[row[1]];var out=document.createElement("output");out.textContent=Number(input.value).toFixed(2);input.addEventListener("input",function(){p[row[1]]=Number(input.value);out.textContent=Number(input.value).toFixed(2);});wrap.appendChild(lab);wrap.appendChild(input);wrap.appendChild(out);host.appendChild(wrap);});}
+function resetPreviewParams(){var id=state.previewFilter;filterStates[id]=baseFor(id);renderParameterSliders(id);}
+function applyFilter(){state.activeFilter=state.previewFilter;setButton("filterButton",state.activeFilter!=="ntsc-default");if(state.activeFilter==="nightshot-plus"){state.night=true;setButton("nightButton",true);}else{state.night=false;setButton("nightButton",false);}applyTorchState();$("drawer").classList.remove("open");toast("FILTER APPLIED · "+nameFor(state.activeFilter));}
+function cancelFilter(){if(filterSnapshot){filterStates[filterSnapshot.id]=clone(filterSnapshot.params);state.previewFilter=filterSnapshot.previous;}$("drawer").classList.remove("open");renderPresets();}
+function startPreviewUpdates(){clearInterval(previewTimer);previewTimer=setInterval(function(){var group=groupById(activeGroup),items=group.items;if(!items.length||!thumbTarget||video.readyState<2)return;var item=items[thumbCursor%items.length];thumbCursor++;var p=paramsFor(item.id);thumbTarget.canvas.width=160;thumbTarget.canvas.height=90;renderFilter(thumbTarget,video,item.id,p,performance.now()/1000,1,false,false);var btn=$("presetStrip").querySelectorAll(".preset")[((thumbCursor-1)%items.length)];if(btn){var c=btn.querySelector("canvas");var ctx=c.getContext("2d");try{ctx.drawImage(thumbTarget.canvas,0,0,160,90);}catch(e){}}},200);}
+function openSetting(){ $("settingScrim").classList.add("open"); }
+function closeSetting(){ $("settingScrim").classList.remove("open"); }
+function setToggle(id,on){var b=$(id);b.setAttribute("aria-checked",String(!!on));}
+function syncSettings(){setToggle("separateToggle",state.separate);setToggle("fisheyeToggle",state.fisheye);setToggle("ambienceToggle",state.ambience);$("fisheyeRange").classList.toggle("show",state.fisheye);$("fishSlider").value=state.fisheyeStrength;$("fishValue").textContent=state.fisheyeStrength.toFixed(2);}
+function toggleSetting(key,id){state[key]=!state[key];setToggle(id,state[key]);saveSettings();if(key==="fisheye")$("fisheyeRange").classList.toggle("show",state.fisheye);if(key==="separate")applyTorchState();if(key==="ambience")toast(state.ambience?"TAPE AMBIENCE ON":"TAPE AMBIENCE OFF");}
+function resetTrackingNoise(){var p=paramsFor("vcr-tape");["tracking","trackingDrift","noise","grain","chromaNoise","dropouts","headNoise","lineJitter"].forEach(function(k){p[k]=baseFor("vcr-tape")[k];});state.activeFilter="ntsc-default";state.previewFilter=state.activeFilter;setButton("filterButton",false);toast("TRACKING + NOISE RESET");}
+
+bindKey("configButton",openSetting);
+bindKey("tuneButton",openSetting);
+bindKey("filterButton",openFilterSheet);
+bindKey("osdButton",function(){state.osd=!state.osd;$("osdButton").classList.toggle("active",state.osd);$("osdButton").setAttribute("aria-pressed",String(state.osd));updateOSD();});
+bindKey("fpsButton",function(){setFPS(state.fps===30?60:30);});
+bindKey("qualityButton",function(){state.quality=state.quality==="HD"?"SD":"HD";$("qualityButton").querySelector("strong").textContent=state.quality;toast("QUALITY "+state.quality);});
+bindKey("switchButton",async function(){state.facing=state.facing==="environment"?"user":"environment";var ok=await startCamera(state.facing,state.fps);if(!ok){state.facing=state.facing==="user"?"environment":"user";}else toast(state.facing==="user"?"FRONT CAMERA":"REAR CAMERA");});
+bindKey("flashButton",toggleTorch);
+bindKey("nightButton",function(){setNight(!state.night);});
+$("nightButton").addEventListener("contextmenu",function(e){e.preventDefault();$("quickPanel").classList.toggle("open");});
+var nightPressTimer=null;$("nightButton").addEventListener("pointerdown",function(){nightPressTimer=setTimeout(function(){$("quickPanel").classList.add("open");},500);});["pointerup","pointercancel","pointerleave"].forEach(function(e){$("nightButton").addEventListener(e,function(){clearTimeout(nightPressTimer);});});
+$("quickGain").addEventListener("input",function(){paramsFor("nightshot-plus").gain=Number(this.value);});
+$("quickNoise").addEventListener("input",function(){paramsFor("nightshot-plus").noise=Number(this.value);});
+$("quickGlow").addEventListener("input",function(){paramsFor("nightshot-plus").glow=Number(this.value);});
+bindKey("photoMode",function(){setMode("photo");});bindKey("videoMode",function(){setMode("video");});$("shutter").addEventListener("click",takeAction);
+$("closeFilter").addEventListener("click",closeFilterSheet);$("closeSetting").addEventListener("click",closeSetting);
+$("filterScrim").addEventListener("click",function(e){if(e.target===$("filterScrim"))closeFilterSheet();});
+$("settingScrim").addEventListener("click",function(e){if(e.target===$("settingScrim"))closeSetting();});
+$("drawer").addEventListener("click",function(e){e.stopPropagation();});
+$("resetFilter").addEventListener("click",resetPreviewParams);$("applyFilter").addEventListener("click",applyFilter);$("cancelFilter").addEventListener("click",cancelFilter);
+$("separateToggle").addEventListener("click",function(){toggleSetting("separate","separateToggle");});
+$("fisheyeToggle").addEventListener("click",function(){toggleSetting("fisheye","fisheyeToggle");});
+$("ambienceToggle").addEventListener("click",function(){toggleSetting("ambience","ambienceToggle");});
+$("fishSlider").addEventListener("input",function(){state.fisheyeStrength=Number(this.value);$("fishValue").textContent=state.fisheyeStrength.toFixed(2);saveSettings();});
+$("resetTracking").addEventListener("click",function(){$("resetConfirm").classList.add("show");});
+$("confirmReset").addEventListener("click",function(){resetTrackingNoise();$("resetConfirm").classList.remove("show");});
+$("cancelReset").addEventListener("click",function(){$("resetConfirm").classList.remove("show");});
+$("aboutButton").addEventListener("click",function(){$("aboutLine").classList.toggle("show");});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeFilterSheet();closeSetting();$("quickPanel").classList.remove("open");}});
+document.addEventListener("visibilitychange",function(){if(document.hidden){if(rafId){cancelAnimationFrame(rafId);rafId=0;}}else{startRender();}});
+renderGroups();syncSettings();updateZoomUI();updateOSD();setMode("photo");setButton("filterButton",false);
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("noCamera").textContent="CAMERA API NOT AVAILABLE · HTTPS REQUIRED";}else{startCamera("environment",state.fps);}
+setInterval(updateOSD,1000);startRender();
+})();
+</script>
+</body>
+</html>
