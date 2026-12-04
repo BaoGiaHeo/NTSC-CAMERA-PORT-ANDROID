@@ -31,7 +31,7 @@ assets = APP / "app/src/main/assets/ntscrt"
 (assets / "shaders").mkdir(parents=True, exist_ok=True)
 shutil.copytree(NTSCRT / "presets", assets / "presets", dirs_exist_ok=True)
 shader_src = NTSCRT / "Vendor/slang-shaders"
-for folder in ("crt", "include", "shaders"):
+for folder in ("crt", "include", "blurs"):
     src = shader_src / folder
     if src.is_dir():
         shutil.copytree(src, assets / "shaders" / folder, dirs_exist_ok=True)
@@ -282,7 +282,7 @@ HELPERS = r'''
     private fun showNtscrtFilterDialog() {
         val choices = arrayOf(
             "NTSC · Default",
-            "NTSCRT Looks · 51 presets",
+            "NTSCRT Looks · 46 presets",
             "Digital Video · 6 formats",
             "Glitch / VCR · 37 controls",
             "CRT Shader · 7 shaders",
