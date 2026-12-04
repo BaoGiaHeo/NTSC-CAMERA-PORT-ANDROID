@@ -28,12 +28,14 @@ def replace_method(source, start_sig, next_sig, replacement, label):
     return source[:start] + replacement + source[end:]
 
 text = MAIN.read_text()
-text = replace_once(
-    text,
-    '    private var reusableFrame: ByteBuffer? = null\\n',
-    '    private var reusableFrame: ByteBuffer? = null\\n    private var reusableNtscrtFrame: ByteBuffer? = null\\n',
-    "separate input and filtered frame buffers"
-)
+if "private var reusableNtscrtFrame: ByteBuffer? = null" not in text:
+    position = text.find("private var reusableFrame: ByteBuffer? = null")
+    if position < 0:
+        raise SystemExit("Beta 1.5 input frame buffer declaration missing")
+    line_end = text.find("\\n", position)
+    if line_end < 0:
+        raise SystemExit("Beta 1.5 input frame buffer declaration is incomplete")
+    text = text[:line_end + 1] + "    private var reusableNtscrtFrame: ByteBuffer? = null\\n" + text[line_end + 1:]
 
 # 1) Explicit error state. Never silently hide a failed native load / preset parse.
 text = replace_once(
