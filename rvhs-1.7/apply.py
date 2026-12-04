@@ -357,7 +357,7 @@ SETTINGS = r'''
     }
 
 '''
-m = method(m, "    private fun showSettingsDialog() {", "    private fun railLabel(", SETTINGS, "native Setting sheet")
+m = method(m, "    private fun showSettingsDialog() {", "    private fun prepareNtscrtAssets() {", SETTINGS, "native Setting sheet")
 
 # Replace the basic Filter/ preset dialogs by a landscape sheet. The camera's
 # actual main preview remains live behind the translucent sheet; it is the
@@ -575,7 +575,7 @@ FILTER = r'''
             }
         }
 
-        renderControls = { stage ->
+        renderControls = render@{ stage ->
             controls.removeAllViews()
             tabs.removeAllViews()
             currentStage = stage
@@ -584,7 +584,7 @@ FILTER = r'''
             flattenNtscrtSchema(nodes, all)
             if (all.isEmpty()) {
                 controls.addView(label("Controls unavailable for this stage.", 13f, muted))
-                return@renderControls
+                return@render
             }
             val grouped = all.groupBy { it.optString("group", it.optString("section", "General")).ifBlank { "General" } }
             val groupNames = grouped.keys.toList()
@@ -757,11 +757,18 @@ FILTER = r'''
         dialog.show()
         dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(),
             (resources.displayMetrics.heightPixels * 0.92f).toInt())
-        selectCategory(0)
-        if (initialStage != "ntsc") {
-            val mapped = when (initialStage) { "digital" -> 2; "glitch" -> 3; "shader" -> 4; else -> 0 }
-            selectCategory(mapped)
+        val activeKey = activeNtscrtLookKey.lowercase(Locale.US)
+        val initialCategory = when {
+            initialStage == "shader" || activeKey.contains("crt") || activeKey.contains("shader") -> 4
+            initialStage == "glitch" || activeKey.contains("glitch") || activeKey.contains("vcr") || activeKey.contains("tracking") -> 3
+            activeKey.contains("nightshot") -> 5
+            activeKey.contains("digital") || initialStage == "digital" -> 2
+            else -> {
+                val looks = try { assets.list("ntscrt/presets")?.filter { it.endsWith(".json") } ?: emptyList() } catch (_: Throwable) { emptyList() }
+                if (looks.any { it.removeSuffix(".json").equals(activeNtscrtLookKey, true) }) 1 else 0
+            }
         }
+        selectCategory(initialCategory)
     }
 
 '''
