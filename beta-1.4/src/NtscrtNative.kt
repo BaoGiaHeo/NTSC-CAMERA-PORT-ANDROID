@@ -8,6 +8,16 @@ class NtscrtNative {
 
         @JvmStatic external fun nativeCreate(shaderDirectory: String): Long
         @JvmStatic external fun nativeSetLook(handle: Long, lookJson: String): Boolean
+        @JvmStatic external fun nativePrepareFrame(
+            source: ByteBuffer,
+            rowStride: Int,
+            sourceWidth: Int,
+            sourceHeight: Int,
+            rotationDegrees: Int,
+            frontLens: Boolean,
+            output: ByteBuffer
+        ): Boolean
+
         @JvmStatic external fun nativeProcess(
             handle: Long,
             source: ByteBuffer,
