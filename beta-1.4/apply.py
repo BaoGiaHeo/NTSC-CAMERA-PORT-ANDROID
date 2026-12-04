@@ -64,6 +64,7 @@ replace_once("private var nativeHandle = 0L\n", """private var nativeHandle = 0L
     private var ntscrtShaderDirectory = ""
     private var ntscrtSchema: JSONObject? = null
     private var activeNtscrtLook = defaultNtscrtLook()
+    private var lookBeforeNightshot: JSONObject? = null
 """, "native handles")
 replace_once("@Volatile private var fisheyeEnabled = true", "@Volatile private var fisheyeEnabled = false", "fisheye default")
 replace_once("nativeHandle = NtscNative.create()\n        frameProcessor", """nativeHandle = NtscNative.create()
@@ -76,6 +77,13 @@ replace_once("if (nativeHandle != 0L) NtscNative.destroy(nativeHandle)\n        
         ntscrtHandle = 0L
         if (nativeHandle != 0L) NtscNative.destroy(nativeHandle)
         nativeHandle = 0L""", "NTSCRT destroy")
+replace_once("""            frameProcessor.processInPlace(
+                dst, outWidth, outHeight, zoomTarget, nightVisionActive, osdMode,
+                recordingActive, recordingStartedAtMs
+            )""", """            frameProcessor.processInPlace(
+                dst, outWidth, outHeight, zoomTarget, false, osdMode,
+                recordingActive, recordingStartedAtMs
+            )""", "use NTSCRT NightShot instead of legacy green tint")
 replace_once("val ok = NtscNative.process(h, plane.buffer, plane.rowStride, srcWidth, srcHeight, rotation, frontLens, dst)\n            if (!ok)", """plane.buffer.position(0)
             val currentFrame = ntscrtFrame++
             val ntscrtOk = ntscrtHandle != 0L && try {
@@ -101,6 +109,101 @@ replace_once("""        rail.addView(railLabel("FILTER", VhsPalette.purple), Lin
         } }
         rail.addView(filterButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(64)))
 """, "", "remove old right rail filter")
+replace_once("""    private fun setTrackingNoise(track: Float, noise: Float) {
+        trackingLevel = track.coerceIn(0f, 1f)
+        noiseLevel = noise.coerceIn(0f, 1f)
+        parameterValues[6] = trackingLevel
+        parameterValues[2] = noiseLevel
+        if (nativeHandle != 0L) {
+            NtscNative.setParam(nativeHandle, 6, trackingLevel)
+            NtscNative.setParam(nativeHandle, 2, noiseLevel)
+        }
+        sliders.getOrNull(6)?.progress = (trackingLevel * 100f).toInt()
+        sliders.getOrNull(2)?.progress = (noiseLevel * 100f).toInt()
+    }""", """    private fun setTrackingNoise(track: Float, noise: Float) {
+        trackingLevel = track.coerceIn(0f, 1f)
+        noiseLevel = noise.coerceIn(0f, 1f)
+        parameterValues[6] = trackingLevel
+        parameterValues[2] = noiseLevel
+        if (nativeHandle != 0L && ntscrtHandle == 0L) {
+            NtscNative.setParam(nativeHandle, 6, trackingLevel)
+            NtscNative.setParam(nativeHandle, 2, noiseLevel)
+        }
+        try {
+            val root = JSONObject(activeNtscrtLook.toString())
+            val glitch = root.optJSONObject("glitch") ?: JSONObject()
+            val values = glitch.optJSONObject("values") ?: JSONObject()
+            values.put("vcr", 1.0)
+            values.put("tracking_offset", trackingLevel.toDouble() * 2.0 - 1.0)
+            values.put("signal_strength", 1.0 - noiseLevel.toDouble())
+            glitch.put("enabled", true).put("values", values)
+            root.put("glitch", glitch)
+            activeNtscrtLook = root
+            if (ntscrtHandle != 0L) NtscrtNative.nativeSetLook(ntscrtHandle, root.toString())
+        } catch (_: Throwable) { }
+        sliders.getOrNull(6)?.progress = (trackingLevel * 100f).toInt()
+        sliders.getOrNull(2)?.progress = (noiseLevel * 100f).toInt()
+    }""", "map tracking gesture into NTSCRT VCR controls")
+replace_once("""    private fun cycleFlashNightVision() {
+        lightMode = (lightMode + 1) % 3
+        when (lightMode) {
+            0 -> {
+                setTorch(false)
+                nightVisionActive = false
+                flashButton.text = "FLASH"
+                flashButton.stateStyle(false, VhsPalette.yellow)
+            }
+            1 -> {
+                nightVisionActive = false
+                setTorch(true)
+                flashButton.text = "FLASH\nON"
+                flashButton.stateStyle(true, VhsPalette.yellow)
+                if (!torchSupported()) toast("Flash is not available on this camera")
+            }
+            2 -> {
+                setTorch(false)
+                nightVisionActive = true
+                flashButton.text = "NIGHT\nVISION"
+                flashButton.stateStyle(true, 0xFFB7E9B7.toInt())
+            }
+        }
+        glRenderer.setEffects(false, fisheyeEnabled)
+        playClick()
+    }""", """    private fun cycleFlashNightVision() {
+        lightMode = (lightMode + 1) % 3
+        when (lightMode) {
+            0 -> {
+                setTorch(false)
+                nightVisionActive = false
+                lookBeforeNightshot?.let { setActiveNtscrtLook(JSONObject(it.toString()), "Previous filter") }
+                lookBeforeNightshot = null
+                flashButton.text = "FLASH"
+                flashButton.stateStyle(false, VhsPalette.yellow)
+            }
+            1 -> {
+                if (nightVisionActive) {
+                    lookBeforeNightshot?.let { setActiveNtscrtLook(JSONObject(it.toString()), "Previous filter") }
+                    lookBeforeNightshot = null
+                }
+                nightVisionActive = false
+                setTorch(true)
+                flashButton.text = "FLASH\nON"
+                flashButton.stateStyle(true, VhsPalette.yellow)
+                if (!torchSupported()) toast("Flash is not available on this camera")
+            }
+            2 -> {
+                setTorch(false)
+                if (!nightVisionActive) lookBeforeNightshot = JSONObject(activeNtscrtLook.toString())
+                nightVisionActive = true
+                setActiveNtscrtLook(buildNightshotPlusLook(), "Sony NightShot Plus")
+                toast("CCD-style NightShot simulation · RGB approximation")
+                flashButton.text = "NIGHT\nSHOT"
+                flashButton.stateStyle(true, 0xFFB7E9B7.toInt())
+            }
+        }
+        glRenderer.setEffects(false, fisheyeEnabled)
+        playClick()
+    }""", "route Flash Night Vision only through NightShot Plus")
 replace_once("private fun showTuneDialog() {", 'private fun showTuneDialog() { showNtscrtStageControls("ntsc") }\n\n    private fun showLegacyTuneDialog() {', "route TUNE to NTSCRT")
 replace_once('setTitle("NTSC CAM · BETA 1.3")', 'setTitle("NTSC CAM · BETA 1.4")', "Beta version title")
 replace_once('Night Vision is toggled from the Flash button', 'NightShot Plus is toggled from the Flash button', "NightShot menu text")
@@ -185,6 +288,7 @@ HELPERS = r'''
             "Glitch / VCR · 37 controls",
             "CRT Shader · 7 shaders",
             "NTSC controls",
+            "Sony NightShot Plus",
             "Source code & licenses"
         )
         AlertDialog.Builder(this).setTitle("FILTER · NTSCRT 0.30.3")
@@ -201,7 +305,12 @@ HELPERS = r'''
                     }
                     4 -> showNtscrtShaderPicker()
                     5 -> showNtscrtStageControls("ntsc")
-                    6 -> {\n                        lookBeforeNightshot = JSONObject(activeNtscrtLook.toString())\n                        setActiveNtscrtLook(buildNightshotPlusLook(), "Sony NightShot Plus")\n                        toast("CCD-style NightShot simulation · RGB approximation; phone IR-cut filter remains")\n                    }\n                    7 -> showNtscrtSources()
+                    6 -> {
+                        lookBeforeNightshot = JSONObject(activeNtscrtLook.toString())
+                        setActiveNtscrtLook(buildNightshotPlusLook(), "Sony NightShot Plus")
+                        toast("CCD-style NightShot simulation · RGB approximation; phone IR-cut filter remains")
+                    }
+                    7 -> showNtscrtSources()
                 }
             }.setNegativeButton("CLOSE", null).show()
     }
@@ -240,12 +349,13 @@ HELPERS = r'''
         val items = Array(shaders.length()) { i -> shaders.optJSONObject(i)?.optString("name", "Shader $i") ?: "Shader $i" }
         AlertDialog.Builder(this).setTitle("CRT SHADER")
             .setItems(items) { _, index ->
-                val shader = shaders.optJSONObject(index) ?: return@setItems\n                ntscrtSchema?.put("shader", shader.optJSONArray("params") ?: JSONArray())
+                val shader = shaders.optJSONObject(index) ?: return@setItems
+                ntscrtSchema?.put("shader", shader.optJSONArray("params") ?: JSONArray())
                 val look = defaultNtscrtLook()
                 look.put("shader", JSONObject().put("enabled", true).put("preset", shader.optString("id")).put("params", JSONObject()))
                 look.put("downscale", JSONObject().put("enabled", true).put("width", 640).put("method", "nearest"))
                 setActiveNtscrtLook(look, shader.optString("name", "CRT"))
-                toast("Selected \${shader.optString("name")}. Shader-specific parameters come from the preset file.")
+                showNtscrtStageControls("shader")
             }.setNegativeButton("BACK", null).show()
     }
 
@@ -394,7 +504,7 @@ HELPERS = r'''
         }.setNegativeButton("CLOSE", null).show()
     }
 '''
-HELPERS = HELPERS.replace(r"\\${", "${")
+HELPERS = HELPERS.replace(r"\${", "${")
 if '    private fun railLabel' not in text:
     raise SystemExit("MainActivity injection point not found")
 text = text.replace('    private fun railLabel', HELPERS + '\n    private fun railLabel', 1)
