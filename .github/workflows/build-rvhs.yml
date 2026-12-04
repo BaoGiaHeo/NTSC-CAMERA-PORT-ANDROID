@@ -1,4 +1,4 @@
-name: Build native RVHS 1.8 and 1.9 APKs
+name: Build native RVHS 2.0.0 APK
 
 on:
   push:
@@ -17,6 +17,7 @@ on:
       - "rvhs-1.7/**"
       - "rvhs-1.8/**"
       - "rvhs-1.9/**"
+      - "rvhs-2.0/**"
   workflow_dispatch:
 
 permissions:
@@ -239,16 +240,6 @@ jobs:
           grep -q 'Range(rate, rate)' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
           grep -q 'private fun shouldUseLegacyNightGrade()' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
 
-      - name: Export generated native sources for RVHS diagnostics
-        uses: actions/upload-artifact@v4
-        with:
-          name: rvhs-native-source-diagnostics
-          path: |
-            ntsc-android/app/src/main/java/**/*.kt
-            ntsc-android/app/src/main/cpp/**
-          if-no-files-found: warn
-          retention-days: 1
-
       - name: Build RVHS 1.9 debug APK
         run: gradle -p ntsc-android assembleDebug --no-daemon
 
@@ -266,10 +257,39 @@ jobs:
           cp "$APK" output/RVHS-1.9.apk
           sha256sum output/RVHS-1.8.apk output/RVHS-1.9.apk > output/SHA256SUMS.txt
 
-      - name: Upload installable native RVHS 1.8 and 1.9 APKs
+      - name: Apply RVHS 2.0.0 playback, GPU effects and Night Vision fixes
+        run: |
+          python3 -m py_compile rvhs-2.0/apply.py
+          python3 rvhs-2.0/apply.py
+          grep -q 'versionName = "2.0.0"' ntsc-android/app/build.gradle.kts
+          grep -q 'versionCode = 13' ntsc-android/app/build.gradle.kts
+          grep -q 'applicationId = "com.realvhscam.baoaka06"' ntsc-android/app/build.gradle.kts
+          grep -q 'front?.duplicate()?.apply { clear() }' ntsc-android/app/src/main/java/com/ntscandroid/app/FrameRenderer.kt
+          grep -q 'applyFisheyeForPhoto(bitmap)' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'Range(rate, rate)' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          ! grep -q 'setTorch(flashEnabled || nightMode)' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+
+      - name: Build RVHS 2.0.0 debug APK
+        run: gradle -p ntsc-android assembleDebug --no-daemon
+
+      - name: Verify and stage RVHS 2.0.0 APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=ntsc-android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.realvhscam.baoaka06' versionCode='13' versionName='2.0.0'"
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libntscrt_android.so'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libc++_shared.so'
+          unzip -l "$APK" | grep -q 'assets/ntscrt/presets/Clean VHS.json'
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify "$APK"
+          cp "$APK" output/RVHS-2.0.0.apk
+          sha256sum output/RVHS-1.8.apk output/RVHS-1.9.apk output/RVHS-2.0.0.apk > output/SHA256SUMS.txt
+
+      - name: Upload installable native RVHS 1.8, 1.9 and 2.0.0 APKs
         uses: actions/upload-artifact@v4
         with:
-          name: rvhs-1.8-and-1.9-apks
+          name: rvhs-2.0.0-apks
           path: output/*
           if-no-files-found: error
           retention-days: 14
