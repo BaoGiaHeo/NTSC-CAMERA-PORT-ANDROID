@@ -32,7 +32,7 @@ if "private var reusableNtscrtFrame: ByteBuffer? = null" not in text:
     position = text.find("private var reusableFrame: ByteBuffer? = null")
     if position < 0:
         raise SystemExit("Beta 1.5 input frame buffer declaration missing")
-    line_end = text.find("\\n", position)
+    line_end = text.find(chr(10), position)
     if line_end < 0:
         raise SystemExit("Beta 1.5 input frame buffer declaration is incomplete")
     text = text[:line_end + 1] + "    private var reusableNtscrtFrame: ByteBuffer? = null\\n" + text[line_end + 1:]
