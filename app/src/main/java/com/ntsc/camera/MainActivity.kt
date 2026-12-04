@@ -768,7 +768,7 @@ class MainActivity : ComponentActivity() {
                     try {
                         val decodeOptions = BitmapFactory.Options().apply { inMutable = true }
                         var bitmap = BitmapFactory.decodeFile(temp.absolutePath, decodeOptions) ?: throw IllegalStateException("Photo decode failed")
-                        if (nightVisionEnabled) applyNightVision(bitmap)
+                        if (nightVisionEnabled) bitmap = applyNightVision(bitmap)
                         // OSD first, so the NTSC pass smears it like real tape.
                         if (useOsd) drawOsd(bitmap, osdStyle, useDate)
                         if (flags != 0) bitmap = applyNtsc(bitmap, flags, tapeSpeed, strength, ntscRealtimeTuning)
@@ -794,7 +794,7 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    private fun applyNightVision(bitmap: Bitmap) {
+    private fun applyNightVision(bitmap: Bitmap): Bitmap {
         // Limit per-pixel work and temporary arrays on high-megapixel sensors.
         val working = if (bitmap.width > 1920) {
             Bitmap.createScaledBitmap(bitmap, 1920, max(1, bitmap.height * 1920 / bitmap.width), true)
@@ -814,10 +814,9 @@ class MainActivity : ComponentActivity() {
             val full = Bitmap.createScaledBitmap(working, bitmap.width, bitmap.height, true)
             working.recycle()
             bitmap.recycle()
-            // Copy pixels back into the capture bitmap so the caller retains the same object.
-            Canvas(bitmap).drawBitmap(full, 0f, 0f, null)
-            full.recycle()
+            return full
         }
+        return working
     }
 
     /** Additional live-look controls are also applied to still photos. */
