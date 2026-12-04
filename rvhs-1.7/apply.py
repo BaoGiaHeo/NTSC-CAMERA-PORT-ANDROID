@@ -29,6 +29,64 @@ def method(src, start, end, replacement, label):
         raise SystemExit("RVHS 1.7 method boundary missing: " + label)
     return src[:a] + replacement + src[b:]
 
+
+def replace_function(src, signature, replacement, label):
+    start = src.find(signature)
+    if start < 0:
+        raise SystemExit("RVHS 1.7 function missing: " + label)
+    opening = src.find("{", start + len(signature) - 1)
+    if opening < 0:
+        raise SystemExit("RVHS 1.7 function body missing: " + label)
+    depth = 0
+    i = opening
+    in_string = False
+    in_char = False
+    line_comment = False
+    block_comment = False
+    escaped = False
+    while i < len(src):
+        ch = src[i]
+        nxt = src[i + 1] if i + 1 < len(src) else ""
+        if line_comment:
+            if ch == "\\n":
+                line_comment = False
+        elif block_comment:
+            if ch == "*" and nxt == "/":
+                block_comment = False
+                i += 1
+        elif in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+        elif in_char:
+            if escaped:
+                escaped = False
+            elif ch == "\\\\":
+                escaped = True
+            elif ch == "'":
+                in_char = False
+        elif ch == "/" and nxt == "/":
+            line_comment = True
+            i += 1
+        elif ch == "/" and nxt == "*":
+            block_comment = True
+            i += 1
+        elif ch == '"':
+            in_string = True
+        elif ch == "'":
+            in_char = True
+        elif ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0:
+                return src[:start] + replacement + src[i + 1:]
+        i += 1
+    raise SystemExit("RVHS 1.7 unterminated function: " + label)
+
 # Version/package: RVHS remains an update install of the previous app.
 g = GRADLE.read_text()
 g = once(g, "versionCode = 9", "versionCode = 10", "version code")
@@ -357,7 +415,7 @@ SETTINGS = r'''
     }
 
 '''
-m = method(m, "    private fun showSettingsDialog() {", "    private fun prepareNtscrtAssets() {", SETTINGS, "native Setting sheet")
+m = replace_function(m, "    private fun showSettingsDialog()", SETTINGS, "native Setting sheet")
 
 # Replace the basic Filter/ preset dialogs by a landscape sheet. The camera's
 # actual main preview remains live behind the translucent sheet; it is the
