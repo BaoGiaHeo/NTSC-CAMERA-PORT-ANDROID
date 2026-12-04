@@ -156,14 +156,14 @@ replace_once("""    private fun cycleFlashNightVision() {
             1 -> {
                 nightVisionActive = false
                 setTorch(true)
-                flashButton.text = "FLASH\nON"
+                flashButton.text = "FLASH\\nON"
                 flashButton.stateStyle(true, VhsPalette.yellow)
                 if (!torchSupported()) toast("Flash is not available on this camera")
             }
             2 -> {
                 setTorch(false)
                 nightVisionActive = true
-                flashButton.text = "NIGHT\nVISION"
+                flashButton.text = "NIGHT\\nVISION"
                 flashButton.stateStyle(true, 0xFFB7E9B7.toInt())
             }
         }
@@ -187,7 +187,7 @@ replace_once("""    private fun cycleFlashNightVision() {
                 }
                 nightVisionActive = false
                 setTorch(true)
-                flashButton.text = "FLASH\nON"
+                flashButton.text = "FLASH\\nON"
                 flashButton.stateStyle(true, VhsPalette.yellow)
                 if (!torchSupported()) toast("Flash is not available on this camera")
             }
@@ -197,7 +197,7 @@ replace_once("""    private fun cycleFlashNightVision() {
                 nightVisionActive = true
                 setActiveNtscrtLook(buildNightshotPlusLook(), "Sony NightShot Plus")
                 toast("CCD-style NightShot simulation · RGB approximation")
-                flashButton.text = "NIGHT\nSHOT"
+                flashButton.text = "NIGHT\\nSHOT"
                 flashButton.stateStyle(true, 0xFFB7E9B7.toInt())
             }
         }
