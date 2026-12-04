@@ -104,6 +104,7 @@ class MainActivity : ComponentActivity() {
     private var qualityIndex = 0
     private var capturePhotoMode = true
     private var pendingCapturePhotoMode: Boolean? = null
+    @Volatile private var photoCaptureInProgress = false
     private var nightVisionEnabled = false
     private var flashEnabled = false
 
@@ -363,16 +364,28 @@ class MainActivity : ComponentActivity() {
                     videoCapture = if (capturePhotoMode) null else videoUseCase
                 } catch (bindError: Throwable) {
                     provider.unbindAll()
-                    imageCapture = null
-                    videoCapture = null
-                    bound = provider.bindToLifecycle(this, selector, preview)
-                    notifyJs("onNativeError", if (capturePhotoMode)
-                        "Photo camera could not be started: ${bindError.message ?: "unsupported use case"}"
-                    else "Video camera could not be started: ${bindError.message ?: "unsupported use case"}")
+                    try {
+                        bound = if (capturePhotoMode) provider.bindToLifecycle(this, selector, stillUseCase)
+                        else provider.bindToLifecycle(this, selector, videoUseCase)
+                        imageCapture = if (capturePhotoMode) stillUseCase else null
+                        videoCapture = if (capturePhotoMode) null else videoUseCase
+                        notifyJs("onNativeError", if (capturePhotoMode)
+                            "Preview unavailable; photo capture is ready"
+                        else "Preview unavailable; video recording is ready")
+                    } catch (singleUseCaseError: Throwable) {
+                        provider.unbindAll()
+                        imageCapture = null
+                        videoCapture = null
+                        bound = provider.bindToLifecycle(this, selector, preview)
+                        notifyJs("onNativeError", if (capturePhotoMode)
+                            "Photo use case failed: ${singleUseCaseError.message ?: bindError.message ?: "unsupported"}"
+                        else "Video use case failed: ${singleUseCaseError.message ?: bindError.message ?: "unsupported"}")
+                    }
                 }
             }
             camera = bound
             previewView.visibility = View.VISIBLE
+            maxZoom = resolveMaxZoom(bound)
             camera?.cameraControl?.setZoomRatio(1f)
             camera?.cameraInfo?.zoomState?.observe(this) { zoom ->
                 if (zoom != null) {
@@ -380,10 +393,11 @@ class MainActivity : ComponentActivity() {
                     notifyJs("onNativeZoomInfo", "${maxZoom},${zoom.zoomRatio}")
                 }
             }
-            val flashAvailable = camera?.cameraInfo?.hasFlashUnit() == true
+            val flashAvailable = cameraHasFlash(bound)
             if (!flashAvailable) flashEnabled = false
             notifyJs("onNativeFlashChanged", flashEnabled.toString())
             notifyJs("onNativeFlashAvailability", flashAvailable.toString())
+            notifyJs("onNativeZoomInfo", "${maxZoom},1.0")
             updateNightTint()
             sendCameraInfo()
         } catch (error: Exception) {
@@ -410,6 +424,29 @@ class MainActivity : ComponentActivity() {
         return QualitySelector.from(q, FallbackStrategy.lowerQualityOrHigherThan(q))
     }
 
+    private fun cameraHasFlash(target: Camera?): Boolean {
+        if (target == null) return false
+        if (target.cameraInfo.hasFlashUnit()) return true
+        return try {
+            val id = Camera2CameraInfo.from(target.cameraInfo).cameraId
+            cameraManager.getCameraCharacteristics(id).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        } catch (_: Throwable) { false }
+    }
+
+    private fun resolveMaxZoom(target: Camera?): Float {
+        if (target == null) return 1f
+        val cameraXMax = target.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
+        if (cameraXMax > 1.01f) return min(24f, cameraXMax)
+        return try {
+            val id = Camera2CameraInfo.from(target.cameraInfo).cameraId
+            val characteristics = cameraManager.getCameraCharacteristics(id)
+            val active = characteristics.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+            val crop = characteristics.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f
+            val cropBased = if (active != null && active.width() > 0) crop else 1f
+            min(24f, max(1f, cropBased))
+        } catch (_: Throwable) { 1f }
+    }
+
     private fun sendCameraInfo() {
         val infos = cameraProvider?.availableCameraInfos.orEmpty()
         val rear = infos.count { it.lensFacing == CameraSelector.LENS_FACING_BACK }
@@ -428,7 +465,8 @@ class MainActivity : ComponentActivity() {
             "${Quality.SD in supported},${Quality.HD in supported},${Quality.FHD in supported}"
         notifyJs("onNativeQualityInfo", "$qualityFlags,$qualityIndex")
         notifyJs("onNativeFlashChanged", flashEnabled.toString())
-        notifyJs("onNativeFlashAvailability", (camera?.cameraInfo?.hasFlashUnit() == true).toString())
+        notifyJs("onNativeFlashAvailability", cameraHasFlash(camera).toString())
+        notifyJs("onNativeZoomInfo", "${maxZoom},${camera?.cameraInfo?.zoomState?.value?.zoomRatio ?: 1f}")
         notifyJs("onNativeFisheyeChanged", "${fisheyeEnabled},${String.format(Locale.US, "%.2f", fisheyeEquivalent)}")
     }
 
@@ -452,10 +490,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setZoom(value: Float) {
-        val control = camera?.cameraControl ?: run {
+        val current = camera
+        val control = current?.cameraControl ?: run {
             notifyJs("onNativeError", "Camera is not ready for zoom")
             return
         }
+        val latestMax = current.cameraInfo.zoomState.value?.maxZoomRatio ?: resolveMaxZoom(current)
+        maxZoom = min(24f, max(1f, latestMax))
         val actual = value.coerceIn(1f, if (fisheyeEnabled) 1f else maxZoom)
         outputZoomRatio = actual
         zoomBarVisible = true
@@ -517,7 +558,7 @@ class MainActivity : ComponentActivity() {
 
     private fun setFlash(enabled: Boolean) {
         val current = camera
-        if (current?.cameraInfo?.hasFlashUnit() != true) {
+        if (!cameraHasFlash(current)) {
             flashEnabled = false
             notifyJs("onNativeFlashChanged", "false")
             notifyJs("onNativeError", "Flash is not available on this camera")
@@ -668,8 +709,30 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun takePhoto(flags: Int, tapeSpeed: Int, strength: Float, useOsd: Boolean, osdStyle: Int, useDate: Boolean) {
-        val capture = imageCapture ?: run { notifyJs("onNativeError", "Camera is not ready"); return }
-        val temp = File.createTempFile("ntsc_photo_", ".jpg", cacheDir)
+        if (photoCaptureInProgress) {
+            notifyJs("onNativeError", "Photo capture is already processing")
+            return
+        }
+        if (activeRecording != null) {
+            notifyJs("onNativeError", "Stop recording before taking a photo")
+            return
+        }
+        if (imageCapture == null) {
+            capturePhotoMode = true
+            pendingCapturePhotoMode = null
+            bindCamera()
+        }
+        val capture = imageCapture ?: run {
+            notifyJs("onNativeError", "Photo camera is unavailable. Try switching to PHOTO mode again.")
+            return
+        }
+        photoCaptureInProgress = true
+        val temp = try { File.createTempFile("ntsc_photo_", ".jpg", cacheDir) }
+        catch (error: Throwable) {
+            photoCaptureInProgress = false
+            notifyJs("onNativeError", "Cannot create temporary photo: ${error.message ?: "storage error"}")
+            return
+        }
         val options = ImageCapture.OutputFileOptions.Builder(temp).build()
         capture.takePicture(options, ContextCompat.getMainExecutor(this), object : ImageCapture.OnImageSavedCallback {
             override fun onImageSaved(output: ImageCapture.OutputFileResults) {
@@ -686,15 +749,18 @@ class MainActivity : ComponentActivity() {
                         rememberRecentMedia(savedUri, displayName(savedUri), "image/jpeg", bitmap)
                         bitmap.recycle()
                         temp.delete()
+                        photoCaptureInProgress = false
                         notifyJs("onNativePhotoSaved", savedUri.toString())
                     } catch (error: Throwable) {
                         temp.delete()
+                        photoCaptureInProgress = false
                         notifyJs("onNativeError", "Photo processing failed: ${error.message ?: "unknown error"}")
                     }
                 }
             }
             override fun onError(exception: ImageCaptureException) {
                 temp.delete()
+                photoCaptureInProgress = false
                 notifyJs("onNativeError", "Photo capture failed: ${exception.message ?: "unknown error"}")
             }
         })
