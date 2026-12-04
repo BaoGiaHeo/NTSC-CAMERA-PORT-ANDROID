@@ -795,15 +795,29 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun applyNightVision(bitmap: Bitmap) {
-        val pixels = IntArray(bitmap.width * bitmap.height)
-        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        // Limit per-pixel work and temporary arrays on high-megapixel sensors.
+        val working = if (bitmap.width > 1920) {
+            Bitmap.createScaledBitmap(bitmap, 1920, max(1, bitmap.height * 1920 / bitmap.width), true)
+        } else bitmap
+        val width = working.width
+        val height = working.height
+        val pixels = IntArray(width * height)
+        working.getPixels(pixels, 0, width, 0, 0, width, height)
         for (i in pixels.indices) {
             val c = pixels[i]
             val y = (Color.red(c) * 0.299f + Color.green(c) * 0.587f + Color.blue(c) * 0.114f) / 255f
             val enhanced = (kotlin.math.sqrt(y) * 255f).toInt().coerceIn(0, 255)
             pixels[i] = Color.rgb((enhanced * 0.24f).toInt(), enhanced, (enhanced * 0.16f).toInt())
         }
-        bitmap.setPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        working.setPixels(pixels, 0, width, 0, 0, width, height)
+        if (working !== bitmap) {
+            val full = Bitmap.createScaledBitmap(working, bitmap.width, bitmap.height, true)
+            working.recycle()
+            bitmap.recycle()
+            // Copy pixels back into the capture bitmap so the caller retains the same object.
+            Canvas(bitmap).drawBitmap(full, 0f, 0f, null)
+            full.recycle()
+        }
     }
 
     /** Additional live-look controls are also applied to still photos. */
@@ -816,11 +830,14 @@ class MainActivity : ComponentActivity() {
         val shift = ((settings.getOrNull(13) ?: 0f) * 5f).toInt()
         if (kotlin.math.abs(brightness) < 0.001f && kotlin.math.abs(contrast - 1f) < 0.01f &&
             kotlin.math.abs(saturation - 1f) < 0.01f && scanlines < 0.001f && vignette < 0.001f && shift == 0) return bitmap
-        val width = bitmap.width
-        val height = bitmap.height
+        val working = if (bitmap.width > 1920) {
+            Bitmap.createScaledBitmap(bitmap, 1920, max(1, bitmap.height * 1920 / bitmap.width), true)
+        } else bitmap
+        val width = working.width
+        val height = working.height
         val source = IntArray(width * height)
         val output = IntArray(source.size)
-        bitmap.getPixels(source, 0, width, 0, 0, width, height)
+        working.getPixels(source, 0, width, 0, 0, width, height)
         for (y in 0 until height) {
             val scan = if (y % 2 == 1) 1f - scanlines else 1f
             for (x in 0 until width) {
@@ -846,8 +863,14 @@ class MainActivity : ComponentActivity() {
                     (g * shade * 255f).toInt().coerceIn(0,255), (b * shade * 255f).toInt().coerceIn(0,255))
             }
         }
-        bitmap.setPixels(output, 0, width, 0, 0, width, height)
-        return bitmap
+        working.setPixels(output, 0, width, 0, 0, width, height)
+        if (working !== bitmap) {
+            val full = Bitmap.createScaledBitmap(working, bitmap.width, bitmap.height, true)
+            working.recycle()
+            bitmap.recycle()
+            return full
+        }
+        return working
     }
 
     private fun applyNtsc(original: Bitmap, flags: Int, tapeSpeed: Int, strength: Float, tuning: FloatArray): Bitmap {
