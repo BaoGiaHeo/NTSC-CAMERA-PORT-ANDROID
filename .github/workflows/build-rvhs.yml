@@ -1,4 +1,4 @@
-name: Build RVHS 1.7 APK from native NTSC Cam Beta 1.5
+name: Build native RVHS 1.8 and 1.9 APKs
 
 on:
   push:
@@ -15,6 +15,8 @@ on:
       - "rvhs-1.2/**"
       - "rvhs-1.6/**"
       - "rvhs-1.7/**"
+      - "rvhs-1.8/**"
+      - "rvhs-1.9/**"
   workflow_dispatch:
 
 permissions:
@@ -137,6 +139,16 @@ jobs:
           grep -q 'setFisheyeStrength' ntsc-android/app/src/main/java/com/ntscandroid/app/VhsFrameProcessor.kt
           ! grep -q 'Source code & licenses' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
 
+      - name: Apply RVHS 1.8 filter-state and performance fixes
+        run: |
+          python3 -m py_compile rvhs-1.8/apply.py
+          python3 rvhs-1.8/apply.py
+          grep -q 'versionName = "1.8"' ntsc-android/app/build.gradle.kts
+          grep -q 'versionCode = 11' ntsc-android/app/build.gradle.kts
+          grep -q 'private fun schedulePersistNtscrtLookStates()' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'private fun persistNtscrtLookStates()' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'ntscrtUpdateExecutor.shutdown()' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+
       - name: Fetch pinned librashader runtime
         run: bash "$NTSCRT_DIR/port/fetch-librashader.sh"
 
@@ -198,22 +210,56 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build RVHS 1.7 debug APK
+      - name: Build RVHS 1.8 debug APK
         run: gradle -p ntsc-android assembleDebug --no-daemon
 
-      - name: Verify RVHS package, version and native engine
+      - name: Verify and stage RVHS 1.8 APK
+        shell: bash
         run: |
+          set -euo pipefail
           APK=ntsc-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.realvhscam.baoaka06' versionCode='10' versionName='1.7'"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.realvhscam.baoaka06' versionCode='11' versionName='1.8'"
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libntscrt_android.so'
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libc++_shared.so'
           unzip -l "$APK" | grep -q 'assets/ntscrt/presets/Clean VHS.json'
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify "$APK"
+          mkdir -p output
+          cp "$APK" output/RVHS-1.8.apk
 
-      - name: Upload installable RVHS 1.7 APK
+      - name: Apply RVHS 1.9 NightShot FIR Flash
+        run: |
+          python3 -m py_compile rvhs-1.9/apply.py
+          python3 rvhs-1.9/apply.py
+          grep -q 'versionName = "1.9"' ntsc-android/app/build.gradle.kts
+          grep -q 'versionCode = 12' ntsc-android/app/build.gradle.kts
+          grep -q 'private fun isNtscrtNightshotActive()' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'setTorch(flashEnabled || nightMode)' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'private fun buildNightshotPlusLook()' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'Range(rate, rate)' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'private fun shouldUseLegacyNightGrade()' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+
+      - name: Build RVHS 1.9 debug APK
+        run: gradle -p ntsc-android assembleDebug --no-daemon
+
+      - name: Verify and stage RVHS 1.9 APKs
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=ntsc-android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.realvhscam.baoaka06' versionCode='12' versionName='1.9'"
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libntscrt_android.so'
+          unzip -l "$APK" | grep -q 'lib/arm64-v8a/libc++_shared.so'
+          unzip -l "$APK" | grep -q 'assets/ntscrt/presets/Clean VHS.json'
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify "$APK"
+          cp "$APK" output/RVHS-1.9.apk
+          sha256sum output/RVHS-1.8.apk output/RVHS-1.9.apk > output/SHA256SUMS.txt
+
+      - name: Upload installable native RVHS 1.8 and 1.9 APKs
         uses: actions/upload-artifact@v4
         with:
-          name: rvhs-1.7-apk
-          path: ntsc-android/app/build/outputs/apk/debug/app-debug.apk
+          name: rvhs-1.8-and-1.9-apks
+          path: output/*
           if-no-files-found: error
           retention-days: 14
