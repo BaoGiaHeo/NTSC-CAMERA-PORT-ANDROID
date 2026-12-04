@@ -432,6 +432,12 @@ m = once(
 )
 m = once(
     m,
+    "right.addView(preview, LinearLayout.LayoutParams(MATCH_PARENT, if (compactSheet) d(48) else d(118)).apply { bottomMargin = if (compactSheet) d(3) else d(7) })",
+    "        if (compactSheet) preview.visibility = View.GONE\n        right.addView(preview, LinearLayout.LayoutParams(MATCH_PARENT, if (compactSheet) d(48) else d(118)).apply { bottomMargin = if (compactSheet) d(3) else d(7) })",
+    "hide redundant preview panel in compact landscape; camera remains visible through translucent sheet"
+)
+m = once(
+    m,
     "right.addView(presetsScroll, LinearLayout.LayoutParams(MATCH_PARENT, d(50)).apply { bottomMargin = d(5) })",
     "right.addView(presetsScroll, LinearLayout.LayoutParams(MATCH_PARENT, if (compactSheet) d(38) else d(50)).apply { bottomMargin = if (compactSheet) d(2) else d(5) })",
     "compact digital preset strip"
