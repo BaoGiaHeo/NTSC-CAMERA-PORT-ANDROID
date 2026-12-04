@@ -68,9 +68,13 @@ jobs:
         run: |
           python3 -m py_compile beta-1.4/apply.py
           python3 beta-1.4/apply.py "$NTSCRT_DIR"
-          test "$(find ntsc-android/app/src/main/assets/ntscrt/presets -maxdepth 1 -name '*.json' | wc -l)" -eq 51
+          PRESET_COUNT="$(find ntsc-android/app/src/main/assets/ntscrt/presets -maxdepth 1 -type f -name '*.json' | wc -l)"
+          echo "NTSCRT 0.30.3 JSON looks: $PRESET_COUNT"
+          test "$PRESET_COUNT" -eq 46
           test -s ntsc-android/app/src/main/java/com/ntscandroid/app/NtscrtNative.kt
           test -s ntsc-android/app/src/main/assets/ntscrt/shaders/crt/crtglow_gauss.slangp
+          test -s ntsc-android/app/src/main/assets/ntscrt/shaders/crt/shaders/glow/linearize.slang
+          test -s ntsc-android/app/src/main/assets/ntscrt/shaders/blurs/shaders/royale/blur11fast-vertical.slang
           test -s "$NTSCRT_DIR/port/android-jni/src/lib.rs"
 
       - name: Fetch pinned librashader runtime
