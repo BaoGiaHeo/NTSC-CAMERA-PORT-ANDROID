@@ -77,20 +77,11 @@ class VhsSurfaceProcessor(
     private var uNight = 0
     private var uHasOsd = 0
     private var uRes = 0
-    private var uTracking = 0
-    private var uCompositeNoise = 0
-    private var uChromaNoise = 0
-    private var uSnow = 0
-    private var uHeadSwitch = 0
-    private var uRinging = 0
-    private var uChromaSmear = 0
-    private var uEdgeWave = 0
-    private var uBrightness = 0
-    private var uContrast = 0
-    private var uSaturation = 0
-    private var uScanlines = 0
-    private var uVignette = 0
-    private var uRgbShift = 0
+    // Packed vec4 uniforms keep the fragment shader within GLES2 minimum limits.
+    private var uTuningA = 0
+    private var uTuningB = 0
+    private var uLookA = 0
+    private var uLookB = 0
 
     private val posBuffer: FloatBuffer = floatBuffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
     private val uvBuffer: FloatBuffer = floatBuffer(floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f))
@@ -224,20 +215,10 @@ class VhsSurfaceProcessor(
         GLES20.glUniform1f(uNight, if (isNight) 1f else 0f)
         GLES20.glUniform1f(uHasOsd, if (state.hasOsd) 1f else 0f)
         GLES20.glUniform2f(uRes, state.size.width.toFloat(), state.size.height.toFloat())
-        GLES20.glUniform1f(uTracking, controls[0])
-        GLES20.glUniform1f(uCompositeNoise, controls[1])
-        GLES20.glUniform1f(uChromaNoise, controls[2])
-        GLES20.glUniform1f(uSnow, controls[3])
-        GLES20.glUniform1f(uHeadSwitch, controls[4])
-        GLES20.glUniform1f(uRinging, controls[5])
-        GLES20.glUniform1f(uChromaSmear, controls[6])
-        GLES20.glUniform1f(uEdgeWave, controls[7])
-        GLES20.glUniform1f(uBrightness, controls[8])
-        GLES20.glUniform1f(uContrast, controls[9])
-        GLES20.glUniform1f(uSaturation, controls[10])
-        GLES20.glUniform1f(uScanlines, controls[11])
-        GLES20.glUniform1f(uVignette, controls[12])
-        GLES20.glUniform1f(uRgbShift, controls[13])
+        GLES20.glUniform4f(uTuningA, controls[0], controls[1], controls[2], controls[3])
+        GLES20.glUniform4f(uTuningB, controls[4], controls[5], controls[6], controls[7])
+        GLES20.glUniform4f(uLookA, controls[8], controls[9], controls[10], controls[11])
+        GLES20.glUniform4f(uLookB, controls[12], controls[13], 0f, 0f)
 
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
         GLES20.glDisableVertexAttribArray(aPos)
@@ -349,20 +330,10 @@ class VhsSurfaceProcessor(
         uNight = GLES20.glGetUniformLocation(program, "uNight")
         uHasOsd = GLES20.glGetUniformLocation(program, "uHasOsd")
         uRes = GLES20.glGetUniformLocation(program, "uRes")
-        uTracking = GLES20.glGetUniformLocation(program, "uTracking")
-        uCompositeNoise = GLES20.glGetUniformLocation(program, "uCompositeNoise")
-        uChromaNoise = GLES20.glGetUniformLocation(program, "uChromaNoise")
-        uSnow = GLES20.glGetUniformLocation(program, "uSnow")
-        uHeadSwitch = GLES20.glGetUniformLocation(program, "uHeadSwitch")
-        uRinging = GLES20.glGetUniformLocation(program, "uRinging")
-        uChromaSmear = GLES20.glGetUniformLocation(program, "uChromaSmear")
-        uEdgeWave = GLES20.glGetUniformLocation(program, "uEdgeWave")
-        uBrightness = GLES20.glGetUniformLocation(program, "uBrightness")
-        uContrast = GLES20.glGetUniformLocation(program, "uContrast")
-        uSaturation = GLES20.glGetUniformLocation(program, "uSaturation")
-        uScanlines = GLES20.glGetUniformLocation(program, "uScanlines")
-        uVignette = GLES20.glGetUniformLocation(program, "uVignette")
-        uRgbShift = GLES20.glGetUniformLocation(program, "uRgbShift")
+        uTuningA = GLES20.glGetUniformLocation(program, "uTuningA")
+        uTuningB = GLES20.glGetUniformLocation(program, "uTuningB")
+        uLookA = GLES20.glGetUniformLocation(program, "uLookA")
+        uLookB = GLES20.glGetUniformLocation(program, "uLookB")
 
         val tex = IntArray(1)
         GLES20.glGenTextures(1, tex, 0)
@@ -434,20 +405,10 @@ uniform float uHeavy;
 uniform float uNight;
 uniform float uHasOsd;
 uniform vec2 uRes;
-uniform float uTracking;
-uniform float uCompositeNoise;
-uniform float uChromaNoise;
-uniform float uSnow;
-uniform float uHeadSwitch;
-uniform float uRinging;
-uniform float uChromaSmear;
-uniform float uEdgeWave;
-uniform float uBrightness;
-uniform float uContrast;
-uniform float uSaturation;
-uniform float uScanlines;
-uniform float uVignette;
-uniform float uRgbShift;
+uniform vec4 uTuningA; // tracking, composite noise, chroma noise, snow
+uniform vec4 uTuningB; // head switching, ringing, chroma smear, edge wave
+uniform vec4 uLookA;   // brightness, contrast, saturation, scanlines
+uniform vec4 uLookB;   // vignette, RGB split, reserved, reserved
 
 float hash(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -486,19 +447,19 @@ vec3 nightVision(vec3 c) {
 }
 
 vec3 applyLook(vec3 c, vec2 uv) {
-    float shift = uRgbShift * 0.006;
+    float shift = uLookB.y * 0.006;
     if (shift > 0.0005) {
         c.r = scene(uv + vec2(shift, 0.0)).r;
         c.b = scene(uv - vec2(shift, 0.0)).b;
     }
-    c += vec3((uBrightness - 0.5) * 0.55);
-    c = (c - 0.5) * (0.55 + uContrast * 0.90) + 0.5;
+    c += vec3((uLookA.x - 0.5) * 0.55);
+    c = (c - 0.5) * (0.55 + uLookA.y * 0.90) + 0.5;
     float y = dot(c, vec3(0.299, 0.587, 0.114));
-    c = mix(vec3(y), c, uSaturation * 2.0);
-    float scan = 1.0 - uScanlines * 0.20 * (0.5 + 0.5 * cos(6.2831853 * uv.y * 240.0));
+    c = mix(vec3(y), c, uLookA.z * 2.0);
+    float scan = 1.0 - uLookA.w * 0.20 * (0.5 + 0.5 * cos(6.2831853 * uv.y * 240.0));
     c *= scan;
     float d = distance(uv, vec2(0.5));
-    c *= 1.0 - uVignette * smoothstep(0.25, 0.72, d) * 0.65;
+    c *= 1.0 - uLookB.x * smoothstep(0.25, 0.72, d) * 0.65;
     return clamp(c, 0.0, 1.0);
 }
 
@@ -519,19 +480,19 @@ void main() {
     float field = mod(line, 2.0);
 
     // ---- horizontal timing errors (per line jitter, interlace comb, wobble) ----
-    float jit = (hash(vec2(line, frame30)) - 0.5) * 0.0022 * s * uTracking;
-    jit += (field - 0.5) * 0.0016 * s * uTracking * (0.6 + 0.4 * sin(t * 2.3));
-    jit += 0.0018 * s * uTracking * sin(uv.y * 9.0 + t * 1.6);
-    jit += sin(t * 2.0 + uv.y * 24.0) * 0.0035 * s * uEdgeWave;
+    float jit = (hash(vec2(line, frame30)) - 0.5) * 0.0022 * s * uTuningA.x;
+    jit += (field - 0.5) * 0.0016 * s * uTuningA.x * (0.6 + 0.4 * sin(t * 2.3));
+    jit += 0.0018 * s * uTuningA.x * sin(uv.y * 9.0 + t * 1.6);
+    jit += sin(t * 2.0 + uv.y * 24.0) * 0.0035 * s * uTuningB.w;
 
     // head switching noise at the bottom of the frame
     float hs = smoothstep(0.075, 0.0, uv.y);
-    jit += hs * (hash(vec2(line * 1.7, frame30 + 11.0)) - 0.5) * (0.035 + 0.045 * uHeavy) * s * uHeadSwitch;
+    jit += hs * (hash(vec2(line * 1.7, frame30 + 11.0)) - 0.5) * (0.035 + 0.045 * uHeavy) * s * uTuningB.x;
 
     // slow rolling tracking band
     float bandPos = fract(t * 0.085);
     float bd = abs(uv.y - bandPos);
-    float bandMask = smoothstep(0.03, 0.0, bd) * (0.35 + 0.65 * uHeavy) * uTracking;
+    float bandMask = smoothstep(0.03, 0.0, bd) * (0.35 + 0.65 * uHeavy) * uTuningA.x;
     jit += bandMask * (hash(vec2(line, frame30 + 5.0)) - 0.5) * 0.03 * s;
 
     vec2 p = vec2(uv.x + jit, uv.y);
@@ -545,11 +506,11 @@ void main() {
     float yW1 = toYiq(scene(p - vec2(lw * 4.0, 0.0))).x;
     float yW2 = toYiq(scene(p + vec2(lw * 4.0, 0.0))).x;
     float yWide = (yW1 + yW2) * 0.5;
-    float y = yBlur + (yBlur - yWide) * (0.25 + 0.60 * s * uRinging);
+    float y = yBlur + (yBlur - yWide) * (0.25 + 0.60 * s * uTuningB.y);
 
     // ---- chroma: very low bandwidth, delayed to the right ----
-    float cw = 0.0020 + 0.0100 * s * uChromaSmear;
-    float cs = 0.0010 + 0.0060 * s * uChromaSmear;
+    float cw = 0.0020 + 0.0100 * s * uTuningB.z;
+    float cs = 0.0010 + 0.0060 * s * uTuningB.z;
     vec2 iq = vec2(0.0);
     float wsum = 0.0;
     for (int k = -3; k <= 3; k++) {
@@ -565,18 +526,18 @@ void main() {
     // chroma noise (blocky, low frequency) + per line phase wobble
     float cx = floor(uv.x * 110.0);
     vec2 cn = vec2(hash(vec2(cx, line + frame30 * 7.0)), hash(vec2(cx + 31.0, line + frame30 * 7.0))) - 0.5;
-    iq += cn * 0.22 * s * uChromaNoise;
+    iq += cn * 0.22 * s * uTuningA.z;
     float ph = (hash(vec2(line, frame30 + 2.0)) - 0.5) * 0.10 * s;
     iq = vec2(iq.x * cos(ph) - iq.y * sin(ph), iq.x * sin(ph) + iq.y * cos(ph));
 
     // ---- luma noise, scanlines, snow, tracking snow ----
     vec2 g = floor(uv * vec2(640.0, 480.0));
-    y += (hash(g + vec2(frame30 * 3.0, 17.0)) - 0.5) * 0.075 * s * uCompositeNoise;
+    y += (hash(g + vec2(frame30 * 3.0, 17.0)) - 0.5) * 0.075 * s * uTuningA.y;
     y *= 1.0 - 0.085 * s * (0.5 + 0.5 * cos(6.2831853 * uv.y * 240.0));
-    float snow = step(0.9997 - 0.0012 * uSnow, hash(vec2(floor(uv.x * 320.0), line + frame30 * 13.0)));
-    y += snow * 0.75 * s * uSnow;
-    y += bandMask * (hash(g + vec2(frame30, 3.0)) - 0.35) * 0.45 * s * uTracking;
-    y += hs * (hash(g + vec2(frame30, 9.0)) - 0.4) * 0.35 * s * uHeadSwitch;
+    float snow = step(0.9997 - 0.0012 * uTuningA.w, hash(vec2(floor(uv.x * 320.0), line + frame30 * 13.0)));
+    y += snow * 0.75 * s * uTuningA.w;
+    y += bandMask * (hash(g + vec2(frame30, 3.0)) - 0.35) * 0.45 * s * uTuningA.x;
+    y += hs * (hash(g + vec2(frame30, 9.0)) - 0.4) * 0.35 * s * uTuningB.x;
 
     vec3 c = fromYiq(vec3(y, iq));
 
