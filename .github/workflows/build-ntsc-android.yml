@@ -1,4 +1,4 @@
-name: Build NTSC Android APK
+name: Build NTSC Cam Beta 1.2 APK
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - "ntsc-android.zip"
       - ".github/workflows/build-ntsc-android.yml"
       - "beta-1.1/**"
+      - "beta-1.2/**"
   workflow_dispatch:
 
 permissions:
@@ -29,21 +30,12 @@ jobs:
           test -f ntsc-android/settings.gradle.kts
           test -f ntsc-android/native/Cargo.toml
 
-      - name: Apply NTSC Cam Beta 1.1 update
+      - name: Apply NTSC Cam Beta 1.2 update
         run: |
-          python3 beta-1.1/apply.py
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt")
-          s = p.read_text()
-          nl = chr(10)
-          s = s.replace("import android.util.Range", "import android.util.Range" + nl + "import android.hardware.camera2.CaptureRequest" + nl + "import androidx.camera.camera2.interop.Camera2Interop")
-          s = s.replace("                .setTargetFrameRate(Range(rate, rate))" + nl, "")
-          old = "            return builder.build().also { it.setAnalyzer(analysisExecutor) { image -> analyze(image) } }"
-          new = "            Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(rate, rate))" + nl + "            return builder.build().also { analysis: ImageAnalysis -> analysis.setAnalyzer(analysisExecutor) { image: ImageProxy -> analyze(image) } }"
-          s = s.replace(old, new)
-          p.write_text(s)
-          PY
+          python3 beta-1.2/apply.py
+          mkdir -p ntsc-android/app/src/main/assets/fonts
+          tr -d '\n' < beta-1.2/assets/VCR_OSD_MONO_1.001.ttf.b64 | base64 --decode > ntsc-android/app/src/main/assets/fonts/VCR_OSD_MONO_1.001.ttf
+          test -s ntsc-android/app/src/main/assets/fonts/VCR_OSD_MONO_1.001.ttf
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -97,7 +89,7 @@ jobs:
       - name: Upload installable APK
         uses: actions/upload-artifact@v4
         with:
-          name: ntsc-cam-beta-1.1-apk
+          name: ntsc-cam-beta-1.2-apk
           path: ntsc-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
