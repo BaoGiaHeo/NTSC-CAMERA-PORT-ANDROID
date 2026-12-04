@@ -383,25 +383,26 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
-            camera = bound
+            val activeCamera = bound ?: throw IllegalStateException("Camera bind returned no camera")
+            camera = activeCamera
             previewView.visibility = View.VISIBLE
-            maxZoom = resolveMaxZoom(bound)
+            maxZoom = resolveMaxZoom(activeCamera)
             outputZoomRatio = 1f
             zoomBarVisible = false
             zoomHideHandler.removeCallbacks(hideZoomBarRunnable)
-            camera?.cameraControl?.setZoomRatio(1f)
-            camera?.cameraInfo?.zoomState?.observe(this) { zoom ->
+            activeCamera.cameraControl.setZoomRatio(1f)
+            activeCamera.cameraInfo.zoomState.observe(this) { zoom ->
                 if (zoom != null) {
-                    val camera2Max = resolveMaxZoom(camera)
+                    val camera2Max = resolveMaxZoom(activeCamera)
                     maxZoom = min(24f, max(1f, max(zoom.maxZoomRatio, camera2Max)))
                     notifyJs("onNativeZoomInfo", "${maxZoom},${zoom.zoomRatio}")
                 }
             }
-            val flashAvailable = cameraHasFlash(bound)
+            val flashAvailable = cameraHasFlash(activeCamera)
             if (!flashAvailable) flashEnabled = false
             else if (flashEnabled) {
                 try {
-                    val torchFuture = bound?.cameraControl?.enableTorch(true)
+                    val torchFuture = activeCamera.cameraControl.enableTorch(true)
                     if (torchFuture != null) {
                         torchFuture.addListener({
                             try { torchFuture.get() }
