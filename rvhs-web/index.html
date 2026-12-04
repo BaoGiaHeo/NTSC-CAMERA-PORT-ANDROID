@@ -386,7 +386,8 @@ $("resetTracking").addEventListener("click",function(){$("resetConfirm").classLi
 $("confirmReset").addEventListener("click",function(){resetTrackingNoise();$("resetConfirm").classList.remove("show");});
 $("cancelReset").addEventListener("click",function(){$("resetConfirm").classList.remove("show");});
 $("aboutButton").addEventListener("click",function(){$("aboutLine").classList.toggle("show");});
-document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeFilterSheet();closeSetting();$("quickPanel").classList.remove("open");}});\nvar swipeStart=0;["filterScrim","settingScrim"].forEach(function(id){var head=$(id).querySelector(".sheet-head");head.addEventListener("touchstart",function(e){swipeStart=e.touches[0].clientY;},{passive:true});head.addEventListener("touchend",function(e){if(e.changedTouches[0].clientY-swipeStart>55){if(id==="filterScrim")closeFilterSheet();else closeSetting();}},{passive:true});});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"){closeFilterSheet();closeSetting();$("quickPanel").classList.remove("open");}});
+var swipeStart=0;["filterScrim","settingScrim"].forEach(function(id){var head=$(id).querySelector(".sheet-head");head.addEventListener("touchstart",function(e){swipeStart=e.touches[0].clientY;},{passive:true});head.addEventListener("touchend",function(e){if(e.changedTouches[0].clientY-swipeStart>55){if(id==="filterScrim")closeFilterSheet();else closeSetting();}},{passive:true});});
 document.addEventListener("visibilitychange",function(){if(document.hidden){if(rafId){cancelAnimationFrame(rafId);rafId=0;}}else{fpsWindowStart=0;fpsWindowFrames=0;lastRender=0;startRender();}});
 renderGroups();syncSettings();updateZoomUI();updateOSD();setMode("photo");setButton("filterButton",false);
 if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("noCamera").textContent="CAMERA API NOT AVAILABLE · HTTPS REQUIRED";}else{startCamera("environment",state.fps);}
