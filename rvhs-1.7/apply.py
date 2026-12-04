@@ -64,7 +64,7 @@ def replace_function(src, signature, replacement, label):
         elif in_char:
             if escaped:
                 escaped = False
-            elif ch == "\\\\":
+            elif ch == "\\":
                 escaped = True
             elif ch == "'":
                 in_char = False
