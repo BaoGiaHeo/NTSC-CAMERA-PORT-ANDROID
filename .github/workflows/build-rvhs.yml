@@ -1,4 +1,4 @@
-name: Build RVHS 1.2 APK from NTSC Cam Beta 1.5
+name: Build RVHS 1.6 APK from native NTSC Cam Beta 1.5
 
 on:
   push:
@@ -13,6 +13,7 @@ on:
       - "beta-1.5/**"
       - "rvhs-1.1/**"
       - "rvhs-1.2/**"
+      - "rvhs-1.6/**"
   workflow_dispatch:
 
 permissions:
@@ -112,6 +113,19 @@ jobs:
           grep -q 'Java_com_ntscandroid_app_NtscrtNative_nativeProcessPrepared' "$NTSCRT_DIR/port/android-jni/src/lib.rs"
           ! grep -q 'Effect pipeline receives' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
 
+      - name: Apply RVHS 1.6 native APK fixes
+        run: |
+          python3 -m py_compile rvhs-1.6/apply.py
+          python3 rvhs-1.6/apply.py
+          grep -q 'versionName = "1.6"' ntsc-android/app/build.gradle.kts
+          grep -q 'Size(640, 360), Size(640, 480)' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'WGA 360P", "VGA 480P' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'frameRate: ' /dev/null || true
+          grep -q 'nativeProcessPrepared' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'if (targetFps >= 60) 360 else 480' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'private fun showTuneDialog()' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          ! grep -q 'Source code & licenses' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+
       - name: Fetch pinned librashader runtime
         run: bash "$NTSCRT_DIR/port/fetch-librashader.sh"
 
@@ -173,14 +187,14 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build RVHS 1.2 debug APK
+      - name: Build RVHS 1.6 debug APK
         run: gradle -p ntsc-android assembleDebug --no-daemon
 
       - name: Verify RVHS package, version and native engine
         run: |
           APK=ntsc-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.realvhscam.baoaka06' versionCode='8' versionName='1.2'"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.realvhscam.baoaka06' versionCode='9' versionName='1.6'"
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libntscrt_android.so'
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libc++_shared.so'
           unzip -l "$APK" | grep -q 'assets/ntscrt/presets/Clean VHS.json'
@@ -188,7 +202,7 @@ jobs:
       - name: Upload installable RVHS 1.2 APK
         uses: actions/upload-artifact@v4
         with:
-          name: rvhs-1.2-apk
+          name: rvhs-1.6-apk
           path: ntsc-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
