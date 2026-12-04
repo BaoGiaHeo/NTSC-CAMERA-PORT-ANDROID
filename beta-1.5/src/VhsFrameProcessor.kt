@@ -17,9 +17,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Final CPU-side camera composition:
- * NTSCRT filter -> crop zoom -> fisheye remap -> Night Vision grade -> OSD.
- * OSD is deliberately drawn last, after every image effect.
+ * Camera-side composition before the NTSCRT stage:
+ * crop zoom -> fisheye remap -> Night Vision grade -> OSD.
+ * The native NTSCRT renderer runs after this method, so VHS/NTSC filters
+ * affect the OSD too, while the OSD itself is not barrel-distorted.
  */
 class VhsFrameProcessor(context: Context) {
     private val appContext = context.applicationContext
