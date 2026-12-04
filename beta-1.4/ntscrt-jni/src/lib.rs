@@ -161,7 +161,6 @@ pub extern "system" fn Java_com_ntscandroid_app_NtscrtNative_nativeCreate(
 ) -> jlong {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> anyhow::Result<jlong> {
         let shader_path: String = env.get_string(&shader_dir)?.into();
-        std::env::set_var("NTSCRT_BACKEND","vulkan");
         let engine = Engine::new()?;
         let session = Session { engine, look:default_look(), shader_dir:PathBuf::from(shader_path), frame:0 };
         Ok(Box::into_raw(Box::new(Mutex::new(session))) as jlong)
@@ -188,7 +187,13 @@ pub extern "system" fn Java_com_ntscandroid_app_NtscrtNative_nativeSetLook(
         let text: String = env.get_string(&raw)?.into();
         Look::parse(&text)
     })();
-    let look = match parsed { Ok(l) => l, Err(_) => return 0 };
+    let look = match parsed {
+        Ok(l) => l,
+        Err(err) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", format!("NTSCRT look JSON: {err:#}"));
+            return 0;
+        }
+    };
     let state = unsafe { &*(handle as *const Mutex<Session>) };
     match state.lock() {
         Ok(mut s) => { s.look = look; 1 }
@@ -241,10 +246,29 @@ pub extern "system" fn Java_com_ntscandroid_app_NtscrtNative_nativeProcess(
 pub extern "system" fn Java_com_ntscandroid_app_NtscrtNative_nativeDescribe(
     mut env: JNIEnv, _class: JClass, shader_dir: JString
 ) -> jni::sys::jstring {
-    let path: String = match env.get_string(&shader_dir) { Ok(v) => v.into(), Err(_) => return std::ptr::null_mut() };
-    match env.new_string(schema_json(std::path::Path::new(&path))) {
+    let path: String = match env.get_string(&shader_dir) {
+        Ok(v) => v.into(),
+        Err(err) => {
+            let _ = env.throw_new("java/lang/IllegalArgumentException", format!("NTSCRT shader path: {err}"));
+            return std::ptr::null_mut();
+        }
+    };
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        schema_json(std::path::Path::new(&path))
+    }));
+    let json = match result {
+        Ok(value) => value,
+        Err(_) => {
+            let _ = env.throw_new("java/lang/RuntimeException", "NTSCRT metadata generation panicked");
+            return std::ptr::null_mut();
+        }
+    };
+    match env.new_string(json) {
         Ok(s) => s.into_raw(),
-        Err(_) => std::ptr::null_mut()
+        Err(err) => {
+            let _ = env.throw_new("java/lang/RuntimeException", format!("NTSCRT metadata string: {err}"));
+            std::ptr::null_mut()
+        }
     }
 }
 
