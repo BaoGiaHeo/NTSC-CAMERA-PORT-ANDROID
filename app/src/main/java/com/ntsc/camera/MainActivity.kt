@@ -386,6 +386,9 @@ class MainActivity : ComponentActivity() {
             camera = bound
             previewView.visibility = View.VISIBLE
             maxZoom = resolveMaxZoom(bound)
+            outputZoomRatio = 1f
+            zoomBarVisible = false
+            zoomHideHandler.removeCallbacks(hideZoomBarRunnable)
             camera?.cameraControl?.setZoomRatio(1f)
             camera?.cameraInfo?.zoomState?.observe(this) { zoom ->
                 if (zoom != null) {
@@ -969,7 +972,7 @@ class MainActivity : ComponentActivity() {
             val cellW = (batteryW - inset * 2f - gap * 2f) / 3f
             val cellH = batteryH - inset * 2f
             val level = osdBatteryPercent
-            val cells = if (level in 0..100) ((level + 32) / 33).coerceIn(0, 3) else 2
+            val cells = if (level in 0..100) ((level + 32) / 33).coerceIn(0, 3) else 0
             for (index in 0 until cells) {
                 val cellIndex = 2 - index
                 val x = batteryX + inset + cellIndex * (cellW + gap)
