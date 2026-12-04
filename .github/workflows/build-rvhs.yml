@@ -239,6 +239,16 @@ jobs:
           grep -q 'Range(rate, rate)' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
           grep -q 'private fun shouldUseLegacyNightGrade()' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
 
+      - name: Export generated native sources for RVHS diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: rvhs-native-source-diagnostics
+          path: |
+            ntsc-android/app/src/main/java/**/*.kt
+            ntsc-android/app/src/main/cpp/**
+          if-no-files-found: warn
+          retention-days: 1
+
       - name: Build RVHS 1.9 debug APK
         run: gradle -p ntsc-android assembleDebug --no-daemon
 
