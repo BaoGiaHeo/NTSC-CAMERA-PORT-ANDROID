@@ -14,8 +14,14 @@ jobs:
   inspect:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout RVHS repository
-        uses: actions/checkout@v4
+      - name: Download repository source snapshot
+        run: |
+          curl -fL --retry 3 "https://codeload.github.com/BaoGiaHeo/NTSC-CAMERA-PORT-ANDROID/zip/refs/heads/main?run=${GITHUB_RUN_ID}" -o "$RUNNER_TEMP/source.zip"
+          mkdir -p "$RUNNER_TEMP/source"
+          unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/source"
+          SOURCE_DIR="$(find "$RUNNER_TEMP/source" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          test -n "$SOURCE_DIR"
+          cp -a "$SOURCE_DIR/." "$GITHUB_WORKSPACE/"
 
       - name: Extract native NTSC base
         run: |
