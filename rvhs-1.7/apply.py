@@ -48,7 +48,7 @@ def replace_function(src, signature, replacement, label):
         ch = src[i]
         nxt = src[i + 1] if i + 1 < len(src) else ""
         if line_comment:
-            if ch == "\\n":
+            if ch == "\n":
                 line_comment = False
         elif block_comment:
             if ch == "*" and nxt == "/":
@@ -57,7 +57,7 @@ def replace_function(src, signature, replacement, label):
         elif in_string:
             if escaped:
                 escaped = False
-            elif ch == "\\\\":
+            elif ch == "\\":
                 escaped = True
             elif ch == '"':
                 in_string = False
