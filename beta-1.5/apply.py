@@ -113,7 +113,7 @@ ANALYZE_PIPELINE = r'''    private fun analyze(image: ImageProxy) {
             plane.buffer.position(0)
 
             // Rotate/mirror raw RGBA only. No NTSC filter is applied yet.
-            val prepared = ntscrtHandle != 0L && try {
+            val prepared = try {
                 NtscrtNative.nativePrepareFrame(
                     plane.buffer, plane.rowStride, srcWidth, srcHeight, rotation, frontLens, inputFrame
                 )
