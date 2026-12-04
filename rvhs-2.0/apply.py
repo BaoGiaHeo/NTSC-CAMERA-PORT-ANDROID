@@ -419,7 +419,7 @@ m = once(
             isFillViewport = false
             isVerticalScrollBarEnabled = true
             overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-            addView(nav, ScrollView.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            addView(nav, FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         body.addView(navScroll, LinearLayout.LayoutParams(d(154), MATCH_PARENT))''',
     "scrollable Filter category rail"
