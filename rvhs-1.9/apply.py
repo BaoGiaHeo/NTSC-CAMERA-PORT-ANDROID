@@ -213,6 +213,9 @@ SET_ACTIVE = r'''    private fun setActiveNtscrtLook(value: JSONObject, label: S
         filterButton.contentDescription = label
         filterButton.stateStyle(label != "NTSC · Default", 0xFF5CFF7A.toInt())
         updateNightShotHardwareState()
+        if (nextNightshot && !torchSupported()) {
+            toast("Flash LED unavailable. NightShot CCD effect remains enabled.")
+        }
         toast(if (ntscrtHandle != 0L) label else "$label · NTSCRT unavailable")
     }'''
 m = replace_function(m, "    private fun setActiveNtscrtLook(", SET_ACTIVE, "activate torch on native NightShot filter selection")
@@ -285,14 +288,25 @@ m = m.replace(
 if m.count("shouldUseLegacyNightGrade()") < 2:
     raise SystemExit("RVHS 1.9 expected both camera processing paths to bypass legacy tint when native NightShot is active")
 
+m = once(
+    m,
+    '        val originalLook = JSONObject(activeNtscrtLook.toString())\n        val originalKey = activeNtscrtLookKey\n',
+    '        val originalLook = JSONObject(activeNtscrtLook.toString())\n'
+    '        val originalKey = activeNtscrtLookKey\n'
+    '        val originalNightshotPreviousLook = lookBeforeNightshot?.let { JSONObject(it.toString()) }\n'
+    '        val originalNightshotPreviousKey = lookBeforeNightshotKey\n',
+    "snapshot previous look for Cancel"
+)
+
 CANCEL_HELPER = '            activeNtscrtLookKey = originalKey\n            ntscrtLookStates[originalKey] = JSONObject(originalLook.toString())\n'
 m = once(
     m,
     CANCEL_HELPER,
     CANCEL_HELPER +
-    '            nightVisionActive = isNtscrtNightshotActive()\n'
-    '            if (!nightVisionActive) { lookBeforeNightshot = null; lookBeforeNightshotKey = "" }\n',
-    "restore NightShot state on filter-sheet cancel"
+    '            lookBeforeNightshot = originalNightshotPreviousLook?.let { JSONObject(it.toString()) }\n'
+    '            lookBeforeNightshotKey = originalNightshotPreviousKey\n'
+    '            nightVisionActive = isNtscrtNightshotActive()\n',
+    "restore NightShot return filter on Cancel"
 )
 
 m = once(
