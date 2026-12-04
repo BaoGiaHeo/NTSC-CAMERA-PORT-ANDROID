@@ -391,7 +391,8 @@ var swipeStart=0;["filterScrim","settingScrim"].forEach(function(id){var head=$(
 document.addEventListener("visibilitychange",function(){if(document.hidden){if(rafId){cancelAnimationFrame(rafId);rafId=0;}}else{fpsWindowStart=0;fpsWindowFrames=0;lastRender=0;startRender();}});
 renderGroups();syncSettings();updateZoomUI();updateOSD();setMode("photo");setButton("filterButton",false);
 if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$("noCamera").textContent="CAMERA API NOT AVAILABLE · HTTPS REQUIRED";}else{startCamera("environment",state.fps);}
-setInterval(updateOSD,1000);startRender();\nwindow.addEventListener("resize",function(){if(video.videoWidth){var w=video.videoWidth,h=video.videoHeight;canvas.width=Math.min(1280,w);canvas.height=Math.max(1,Math.round(canvas.width*h/w));filterPreview.width=640;filterPreview.height=Math.max(1,Math.round(640*h/w));}});
+setInterval(updateOSD,1000);startRender();
+window.addEventListener("resize",function(){if(video.videoWidth){var w=video.videoWidth,h=video.videoHeight;canvas.width=Math.min(1280,w);canvas.height=Math.max(1,Math.round(canvas.width*h/w));filterPreview.width=640;filterPreview.height=Math.max(1,Math.round(640*h/w));}});
 })();
 </script>
 </body>
