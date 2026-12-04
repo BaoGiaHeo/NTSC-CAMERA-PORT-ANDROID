@@ -140,6 +140,8 @@ m = m.replace("    @Volatile private var measuredInputFps = 0\n", "")
 m = m.replace("    private var fpsWindowStartNs = 0L\n", "")
 m = m.replace("    private var fpsWindowFrames = 0\n", "")
 m = m.replace("    private var lastFpsWarningMs = 0L\n", "")
+m = m.replace("            fpsWindowStartNs = 0L\n", "")
+m = m.replace("            fpsWindowFrames = 0\n", "")
 MAIN.write_text(m)
 
 # Patch the Android JNI bridge. Prepared input is already rotated and packed.
