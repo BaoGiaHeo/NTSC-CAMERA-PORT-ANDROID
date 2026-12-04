@@ -914,9 +914,7 @@ f = once(f, "    private var smoothZoom = 1f\n",
 f = once(f, "    private fun applyFisheye(bitmap: Bitmap, w: Int, h: Int) {",
     "    fun setFisheyeStrength(value: Float) { requestedFisheyeStrength = value.coerceIn(0f, 0.35f) }\n\n    private fun applyFisheye(bitmap: Bitmap, w: Int, h: Int) {",
     "fisheye setting method")
-f = once(f, "        val strength = 0.12f\n",
-    "        val cornerNormalization = 1f / (1f + strength * 2f)\n",
-    "remove fixed fisheye strength")
+f = f.replace("        val strength = 0.12f\n", "", 1)
 f = once(f, "    private fun ensureFisheyeMap(w: Int, h: Int) {\n        if (remapWidth == w && remapHeight == h && fisheyeMap.size == w * h) return",
     "    private fun ensureFisheyeMap(w: Int, h: Int) {\n        val strength = requestedFisheyeStrength.coerceIn(0f, 0.35f)\n        if (remapWidth == w && remapHeight == h && fisheyeMap.size == w * h && cachedFisheyeStrength == strength) return",
     "move strength before fisheye cache guard")
