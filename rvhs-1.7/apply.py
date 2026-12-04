@@ -334,11 +334,12 @@ SETTINGS = r'''
         val fisheyeRow = rows.getChildAt(rows.childCount - 2)
         rows.removeView(strengthRow)
         rows.addView(strengthRow, rows.indexOfChild(fisheyeRow) + 1)
-        (fisheyeRow as? LinearLayout)?.setOnClickListener {
-            val sw = fisheyeRow.getChildAt(1) as? Switch
+        val fisheyeContainer = fisheyeRow as? LinearLayout
+        fisheyeContainer?.setOnClickListener {
+            val sw = fisheyeContainer.getChildAt(1) as? Switch
             sw?.isChecked = !(sw?.isChecked ?: fisheyeEnabled)
         }
-        val fisheyeSwitch = (fisheyeRow as? LinearLayout)?.getChildAt(1) as? Switch
+        val fisheyeSwitch = fisheyeContainer?.getChildAt(1) as? Switch
         fisheyeSwitch?.setOnCheckedChangeListener { _, enabled ->
             fisheyeEnabled = enabled
             strengthRow.visibility = if (enabled) View.VISIBLE else View.GONE
