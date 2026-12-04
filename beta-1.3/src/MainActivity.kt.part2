@@ -1,0 +1,192 @@
+    private fun updateCameraStatus() {
+        val info = availableCameras.getOrNull(selectedCameraIndex) ?: return
+        val facing = when (info.lensFacing) {
+            CameraSelector.LENS_FACING_BACK -> "BACK"
+            CameraSelector.LENS_FACING_FRONT -> "FRONT"
+            else -> "EXT"
+        }
+        cameraSwitchButton.text = "↔"
+        cameraSwitchButton.contentDescription = "${facing} camera, ID ${cameraId(info)}"
+    }
+
+    private fun bindCamera() {
+        val provider = cameraProvider ?: return
+        refreshCameraList()
+        val selected = availableCameras.getOrNull(selectedCameraIndex) ?: return
+        val selectedId = cameraId(selected)
+        val selector = CameraSelector.Builder().addCameraFilter { infos ->
+            infos.filter { cameraId(it) == selectedId }
+        }.build()
+
+        val resolutionSelector = ResolutionSelector.Builder()
+            .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+            .setResolutionStrategy(ResolutionStrategy(requestedSizes[resolutionIndex], ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+            .build()
+
+        fun createAnalysis(rate: Int): ImageAnalysis {
+            val builder = ImageAnalysis.Builder()
+                .setResolutionSelector(resolutionSelector)
+                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+            Camera2Interop.Extender(builder).setCaptureRequestOption(
+                CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, if (rate == 60) Range(60, 60) else Range(30, 30)
+            )
+            return builder.build().also { useCase -> useCase.setAnalyzer(cameraExecutor) { image -> analyze(image) } }
+        }
+
+        provider.unbindAll()
+        try {
+            boundCamera = provider.bindToLifecycle(this, selector, createAnalysis(targetFps))
+            setTorch(lightMode == 1)
+            updateCameraStatus()
+        } catch (error: Exception) {
+            if (targetFps == 60) {
+                targetFps = 30
+                fpsButton.text = "30\nFPS"
+                try {
+                    boundCamera = provider.bindToLifecycle(this, selector, createAnalysis(30))
+                    toast("60 FPS is unavailable on this lens. Using 30 FPS.")
+                    updateCameraStatus()
+                } catch (retryError: Exception) { toast("Cannot open camera: ${retryError.message}") }
+            } else toast("Cannot open camera: ${error.message}")
+        }
+    }
+
+    private fun analyze(image: ImageProxy) {
+        try {
+            val h = nativeHandle
+            if (h == 0L) return
+            val plane = image.planes[0]
+            val srcWidth = image.width
+            val srcHeight = image.height
+            val rotation = image.imageInfo.rotationDegrees
+            val outWidth = if (rotation == 90 || rotation == 270) srcHeight else srcWidth
+            val outHeight = if (rotation == 90 || rotation == 270) srcWidth else srcHeight
+            var dst = reusableFrame
+            if (dst == null || dst.capacity() < outWidth * outHeight * 4) {
+                dst = ByteBuffer.allocateDirect(outWidth * outHeight * 4).order(ByteOrder.nativeOrder())
+            }
+            val frontLens = availableCameras.getOrNull(selectedCameraIndex)?.lensFacing == CameraSelector.LENS_FACING_FRONT
+            val ok = NtscNative.process(h, plane.buffer, plane.rowStride, srcWidth, srcHeight, rotation, frontLens, dst)
+            if (!ok) { reusableFrame = dst; return }
+
+            frameProcessor.processInPlace(
+                dst, outWidth, outHeight, zoomTarget, nightVisionActive, osdMode,
+                recordingActive, recordingStartedAtMs
+            )
+
+            outputWidth = outWidth
+            outputHeight = outHeight
+            val recorder = videoRecorder
+            if (recorder != null && recorder.matches(outWidth, outHeight)) {
+                try { recorder.encodeFrame(dst) } catch (_: Exception) { }
+            }
+            if (photoRequested) {
+                photoRequested = false
+                savePhoto(dst, outWidth, outHeight)
+            }
+            reusableFrame = frameStore.swap(dst, outWidth, outHeight)
+            glView.requestRender()
+        } catch (_: Exception) {
+        } finally {
+            image.close()
+        }
+    }
+
+    private fun savePhoto(frame: ByteBuffer, width: Int, height: Int) {
+        try {
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            frame.position(0)
+            bitmap.copyPixelsFromBuffer(frame)
+            val saved = MediaSaver.savePhoto(this, bitmap)
+            bitmap.recycle()
+            runOnUiThread { toast(if (saved != null) "Photo saved to Pictures/NtscCam" else "Photo save failed") }
+        } catch (e: Exception) { runOnUiThread { toast("Photo error: ${e.message}") } }
+    }
+
+    private fun capture() {
+        playShutter()
+        if (videoMode) {
+            if (recordingActive) stopRecording() else startRecording()
+        } else photoRequested = true
+    }
+
+    private fun startRecording() {
+        val width = outputWidth
+        val height = outputHeight
+        if (width <= 0 || height <= 0) { toast("Camera is not ready yet"); return }
+        if (!hasPermission(Manifest.permission.RECORD_AUDIO)) {
+            permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
+            toast("Allow microphone access to record audio, or grant it and press Record again.")
+            return
+        }
+        setRecordingUi(true)
+        cameraExecutor.execute {
+            try {
+                val r = VideoRecorder(this, width and -2, height and -2, true, targetFps) { false to fisheyeEnabled }
+                r.start()
+                videoRecorder = r
+                recordingStartedAtMs = System.currentTimeMillis()
+                recordingActive = true
+            } catch (e: Exception) {
+                recordingActive = false
+                runOnUiThread { setRecordingUi(false); toast("Record start failed: ${e.message}") }
+            }
+        }
+    }
+
+    private fun stopRecording() {
+        if (!recordingActive && videoRecorder == null) return
+        recordingActive = false
+        cameraExecutor.execute {
+            val old = videoRecorder ?: return@execute
+            videoRecorder = null
+            try { old.stop() } catch (_: Exception) { }
+            runOnUiThread { setRecordingUi(false); toast("Video saved to Movies/NtscCam") }
+        }
+    }
+
+    private fun setRecordingUi(active: Boolean) {
+        captureButton.text = if (active) "■" else "●"
+        captureButton.stateStyle(active, VhsPalette.red)
+        resolutionButton.isEnabled = !active
+        cameraSwitchButton.isEnabled = !active
+        fpsButton.isEnabled = !active
+    }
+
+    private fun applyPreset(index: Int) {
+        filterIndex = index.mod(presets.size)
+        val preset = presets[filterIndex]
+        for (i in parameterIds.indices) {
+            parameterValues[i] = preset.values[i]
+            if (nativeHandle != 0L) NtscNative.setParam(nativeHandle, parameterIds[i], parameterValues[i])
+            sliders.getOrNull(i)?.progress = (parameterValues[i] * 100f).toInt()
+        }
+        trackingLevel = parameterValues[6]
+        noiseLevel = parameterValues[2]
+        if (nativeHandle != 0L) NtscNative.setParam(nativeHandle, 10, preset.tape.toFloat())
+        filterButton.contentDescription = preset.name
+    }
+
+    private fun setTrackingNoise(track: Float, noise: Float) {
+        trackingLevel = track.coerceIn(0f, 1f)
+        noiseLevel = noise.coerceIn(0f, 1f)
+        parameterValues[6] = trackingLevel
+        parameterValues[2] = noiseLevel
+        if (nativeHandle != 0L) {
+            NtscNative.setParam(nativeHandle, 6, trackingLevel)
+            NtscNative.setParam(nativeHandle, 2, noiseLevel)
+        }
+        sliders.getOrNull(6)?.progress = (trackingLevel * 100f).toInt()
+        sliders.getOrNull(2)?.progress = (noiseLevel * 100f).toInt()
+    }
+
+    private fun applyZoom(value: Float) {
+        zoomTarget = value.coerceIn(1f, 10f)
+        if (::zoomReadout.isInitialized) zoomReadout.text = "ZOOM ROCKER"
+    }
+
+    private fun installZoomHold(view: View, direction: Float) {
+        var runnable: Runnable? = null
+        view.setOnTouchListener { _, event ->
+            when (event.actionMasked) {
