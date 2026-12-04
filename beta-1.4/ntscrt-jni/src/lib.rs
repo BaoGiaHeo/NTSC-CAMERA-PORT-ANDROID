@@ -202,6 +202,50 @@ pub extern "system" fn Java_com_ntscandroid_app_NtscrtNative_nativeSetLook(
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_ntscandroid_app_NtscrtNative_nativePrepareFrame(
+    mut env: JNIEnv,
+    _class: JClass,
+    source: JByteBuffer,
+    row_stride: jint,
+    src_width: jint,
+    src_height: jint,
+    rotation: jint,
+    front_lens: jboolean,
+    output: JByteBuffer
+) -> jboolean {
+    if src_width <= 0 || src_height <= 0 || row_stride < src_width * 4 {
+        return 0;
+    }
+    let src_capacity = match env.get_direct_buffer_capacity(&source) {
+        Ok(v) if v > 0 => v as usize, _ => return 0
+    };
+    let out_capacity = match env.get_direct_buffer_capacity(&output) {
+        Ok(v) if v > 0 => v as usize, _ => return 0
+    };
+    let src_ptr = match env.get_direct_buffer_address(&source) {
+        Ok(v) if !v.is_null() => v, _ => return 0
+    };
+    let out_ptr = match env.get_direct_buffer_address(&output) {
+        Ok(v) if !v.is_null() => v, _ => return 0
+    };
+    let input_len = (row_stride as usize).saturating_mul(src_height as usize).min(src_capacity);
+    let input = unsafe { std::slice::from_raw_parts(src_ptr, input_len) };
+    let (width, height, rgba) = rotate_rgba(
+        input,
+        row_stride as usize,
+        src_width as usize,
+        src_height as usize,
+        rotation,
+        front_lens != 0
+    );
+    if width.saturating_mul(height).saturating_mul(4) > out_capacity {
+        return 0;
+    }
+    unsafe { std::ptr::copy_nonoverlapping(rgba.as_ptr(), out_ptr, rgba.len()); }
+    1
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_ntscandroid_app_NtscrtNative_nativeProcess(
     mut env: JNIEnv,
     _class: JClass,
