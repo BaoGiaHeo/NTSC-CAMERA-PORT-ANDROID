@@ -481,6 +481,7 @@ FILTER = r'''
 
         val originalLook = JSONObject(activeNtscrtLook.toString())
         val originalKey = activeNtscrtLookKey
+        val activeKey = activeNtscrtLookKey.lowercase(Locale.US)
         var currentStage = initialStage
         var currentCategory = 0
         val root = LinearLayout(this).apply {
@@ -858,7 +859,6 @@ FILTER = r'''
         dialog.show()
         dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(),
             (resources.displayMetrics.heightPixels * 0.92f).toInt())
-        val activeKey = activeNtscrtLookKey.lowercase(Locale.US)
         val initialCategory = when {
             initialStage == "shader" || activeKey.contains("crt") || activeKey.contains("shader") -> 4
             initialStage == "glitch" || activeKey.contains("glitch") || activeKey.contains("vcr") || activeKey.contains("tracking") -> 3
