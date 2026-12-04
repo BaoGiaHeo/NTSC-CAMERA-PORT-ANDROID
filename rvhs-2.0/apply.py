@@ -387,8 +387,8 @@ FRAME.write_text(f)
 gl = GLUTIL.read_text()
 gl = once(
     gl,
-    ' vec3 green=vec3(y*0.34,min(y*1.55+0.08,1.0),y*0.42);\\n o_color=vec4(mix(c,green,u_night),1.0);',
-    ' vec3 lifted=min(c*1.18+vec3(0.035),vec3(1.0));\\n o_color=vec4(mix(c,lifted,u_night),1.0);',
+    ' vec3 green=vec3(y*0.34,min(y*1.55+0.08,1.0),y*0.42);\n o_color=vec4(mix(c,green,u_night),1.0);',
+    ' vec3 lifted=min(c*1.18+vec3(0.035),vec3(1.0));\n o_color=vec4(mix(c,lifted,u_night),1.0);',
     "neutral GL night grade"
 )
 GLUTIL.write_text(gl)
@@ -400,7 +400,7 @@ m = MAIN.read_text()
 m = once(
     m,
     "        val phosphor = 0xFF5CFF7A.toInt()",
-    "        val phosphor = 0xFF5CFF7A.toInt()\\n        val compactSheet = resources.configuration.screenHeightDp <= 440",
+    "        val phosphor = 0xFF5CFF7A.toInt()\n        val compactSheet = resources.configuration.screenHeightDp <= 440",
     "compact Filter sheet mode"
 )
 m = once(
