@@ -266,7 +266,7 @@ text = replace_method(text, '    private fun buildRightRail(): View {', '    pri
 
 # Fit rails to the landscape viewport; the auxiliary buttons are narrower now.
 text = replace_once(text, 'root.addView(buildLeftRail(), LinearLayout.LayoutParams(0, MATCH_PARENT, 0.105f))',
-                    'root.addView(buildLeftRail(), LinearLayout.LayoutParams(0, MATCH_PARENT, 0.12f)', "left rail width")
+                    'root.addView(buildLeftRail(), LinearLayout.LayoutParams(0, MATCH_PARENT, 0.12f))', "left rail width")
 text = replace_once(text, 'center.addView(buildAuxRail(), LinearLayout.LayoutParams(dp(74), MATCH_PARENT))',
                     'center.addView(buildAuxRail(), LinearLayout.LayoutParams(dp(60), MATCH_PARENT))', "aux rail width")
 text = replace_once(text, 'root.addView(center, LinearLayout.LayoutParams(0, MATCH_PARENT, 0.79f))',
