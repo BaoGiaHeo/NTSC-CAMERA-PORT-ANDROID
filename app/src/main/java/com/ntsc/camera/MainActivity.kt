@@ -964,8 +964,8 @@ class MainActivity : ComponentActivity() {
             text(String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds), right, h * 0.238f, Paint.Align.RIGHT)
         }
 
-        // Shared W [box + square thumb] T zoom row, hidden except during zoom interaction.
-        if (zoomBarVisible) {
+        // OSD 2 keeps its W/T zoom indicator visible; OSD 1 shows it only while zooming.
+        if (zoomBarVisible || style == 2) {
             val baseline = h * 0.296f
             text("W", left, baseline, Paint.Align.LEFT)
             paint.textSize = textSize
