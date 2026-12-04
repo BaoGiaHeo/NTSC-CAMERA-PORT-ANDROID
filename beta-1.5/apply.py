@@ -464,35 +464,9 @@ SETTINGS = r'''    private fun showSettingsDialog() {
 '''
 text = replace_method(text, '    private fun showSettingsDialog() {', '    private fun railLabel(', SETTINGS, "Beta 1.5 settings dialog")
 
-# Detailed native initialization / JSON diagnostics, rather than generic
-# "schema unavailable" toasts. Replace by function boundaries so whitespace in
-# the assembled Beta 1.4 source cannot make the patch brittle.
-SET_ACTIVE = r'''    private fun setActiveNtscrtLook(value: JSONObject, label: String) {
-        activeNtscrtLook = value
-        ntscrtLookError = null
-        val ok = ntscrtHandle != 0L && try {
-            NtscrtNative.nativeSetLook(ntscrtHandle, value.toString())
-        } catch (error: Throwable) {
-            ntscrtLookError = error.message ?: error.toString()
-            false
-        }
-        filterButton.contentDescription = label
-        val reason = if (ntscrtHandle == 0L) {
-            ntscrtInitError ?: "native engine did not initialize"
-        } else {
-            ntscrtLookError ?: "look JSON rejected"
-        }
-        toast(if (ok) label else "$label · NTSCRT: " + reason.take(100))
-    }
-
-'''
-text = replace_method(
-    text,
-    '    private fun setActiveNtscrtLook(value: JSONObject, label: String) {',
-    '    private fun buildNightshotPlusLook(): JSONObject {',
-    SET_ACTIVE,
-    "surface actual NTSCRT init/parse failure"
-)
+# Keep user-facing schema diagnostics from the initialization phase. The
+# Beta 1.4 helper layout can differ between assembled source snapshots, so do
+# not patch its setActiveNtscrtLook body here.
 text = text.replace(
     'toast("Digital Video schema unavailable")',
     'toast("Digital Video schema unavailable: " + (ntscrtSchemaError ?: "nativeDescribe returned no schema").take(90))'
