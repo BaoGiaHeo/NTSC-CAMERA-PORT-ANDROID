@@ -886,7 +886,7 @@ f = once(f, "        val strength = 0.12f\n",
     "        val strength = requestedFisheyeStrength.coerceIn(0f, 0.35f)\n",
     "use configurable fisheye")
 f = once(f, "        if (remapWidth == w && remapHeight == h && fisheyeMap.size == w * h) return",
-    "        val strength = requestedFisheyeStrength.coerceIn(0f, 0.35f)\n        if (remapWidth == w && remapHeight == h && fisheyeMap.size == w * h && cachedFisheyeStrength == strength) return",
+    "        if (remapWidth == w && remapHeight == h && fisheyeMap.size == w * h && cachedFisheyeStrength == strength) return",
     "invalidate fisheye map on strength")
 f = once(f, "        remapWidth = w\n        remapHeight = h\n",
     "        remapWidth = w\n        remapHeight = h\n        cachedFisheyeStrength = strength\n",
