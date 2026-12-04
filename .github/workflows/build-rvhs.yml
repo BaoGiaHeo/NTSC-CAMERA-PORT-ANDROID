@@ -1,4 +1,4 @@
-name: Build RVHS 1.1 APK from NTSC Cam Beta 1.5
+name: Build RVHS 1.2 APK from NTSC Cam Beta 1.5
 
 on:
   push:
@@ -12,6 +12,7 @@ on:
       - "beta-1.4/**"
       - "beta-1.5/**"
       - "rvhs-1.1/**"
+      - "rvhs-1.2/**"
   workflow_dispatch:
 
 permissions:
@@ -101,6 +102,16 @@ jobs:
           grep -q 'CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
           ! grep -q 'Source code & licenses' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
 
+      - name: Apply RVHS 1.2 real-time pipeline and filter control fixes
+        run: |
+          python3 -m py_compile rvhs-1.2/apply.py
+          python3 rvhs-1.2/apply.py
+          grep -q 'versionName = "1.2"' ntsc-android/app/build.gradle.kts
+          grep -q 'nativeProcessPrepared' ntsc-android/app/src/main/java/com/ntscandroid/app/NtscrtNative.kt
+          grep -q 'nativeProcessPrepared' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+          grep -q 'Java_com_ntscandroid_app_NtscrtNative_nativeProcessPrepared' "$NTSCRT_DIR/port/android-jni/src/lib.rs"
+          ! grep -q 'Effect pipeline receives' ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt
+
       - name: Fetch pinned librashader runtime
         run: bash "$NTSCRT_DIR/port/fetch-librashader.sh"
 
@@ -161,22 +172,22 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build RVHS 1.1 debug APK
+      - name: Build RVHS 1.2 debug APK
         run: gradle -p ntsc-android assembleDebug --no-daemon
 
       - name: Verify RVHS package, version and native engine
         run: |
           APK=ntsc-android/app/build/outputs/apk/debug/app-debug.apk
           test -s "$APK"
-          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.realvhscam.baoaka06' versionCode='7' versionName='1.1'"
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep -q "package: name='com.realvhscam.baoaka06' versionCode='8' versionName='1.2'"
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libntscrt_android.so'
           unzip -l "$APK" | grep -q 'lib/arm64-v8a/libc++_shared.so'
           unzip -l "$APK" | grep -q 'assets/ntscrt/presets/Clean VHS.json'
 
-      - name: Upload installable RVHS 1.1 APK
+      - name: Upload installable RVHS 1.2 APK
         uses: actions/upload-artifact@v4
         with:
-          name: rvhs-1.1-apk
+          name: rvhs-1.2-apk
           path: ntsc-android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
