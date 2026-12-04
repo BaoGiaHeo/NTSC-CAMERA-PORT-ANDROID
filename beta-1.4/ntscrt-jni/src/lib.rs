@@ -52,7 +52,7 @@ fn as_setting_value(setting: &NtscSetting, defaults: &Map<String, Value>) -> Val
             "type":"group","children":children.iter().map(|c|as_setting_value(c,defaults)).collect::<Vec<_>>()
         }),
         NtscKind::Section { children } => json!({
-            "type":"section","children":children.iter().map(|c|as_setting_value(c,defaults_with_name(c,defaults))).collect::<Vec<_>>()
+            "type":"section","children":children.iter().map(|c|as_setting_value(c,defaults)).collect::<Vec<_>>()
         }),
     };
     let mut out = base.as_object().cloned().unwrap_or_default();
