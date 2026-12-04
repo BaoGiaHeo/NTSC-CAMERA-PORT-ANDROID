@@ -229,7 +229,7 @@ SETTINGS = r'''
             text = value
             isAllCaps = false
             textSize = 13f
-            minHeight = d(44)
+            minHeight = d(48)
             setTextColor(0xFF5CFF7A.toInt())
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(0xFF24272B.toInt())
@@ -359,7 +359,7 @@ SETTINGS = r'''
         resetRow.addView(text("↺   Reset Tracking + Noise", 15f, Color.WHITE, true),
             LinearLayout.LayoutParams(0, d(56), 1f))
         val reset = button("RESET")
-        resetRow.addView(reset, LinearLayout.LayoutParams(d(86), d(42)))
+        resetRow.addView(reset, LinearLayout.LayoutParams(d(86), d(48)))
         rows.addView(resetRow)
         val confirmRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -369,8 +369,8 @@ SETTINGS = r'''
         }
         val confirmReset = button("Reset")
         val cancelReset = button("Cancel")
-        confirmRow.addView(confirmReset, LinearLayout.LayoutParams(d(96), d(42)).apply { marginEnd = d(8) })
-        confirmRow.addView(cancelReset, LinearLayout.LayoutParams(d(96), d(42)))
+        confirmRow.addView(confirmReset, LinearLayout.LayoutParams(d(96), d(48)).apply { marginEnd = d(8) })
+        confirmRow.addView(cancelReset, LinearLayout.LayoutParams(d(96), d(48)))
         rows.addView(confirmRow)
         reset.setOnClickListener { confirmRow.visibility = View.VISIBLE }
         cancelReset.setOnClickListener { confirmRow.visibility = View.GONE }
@@ -882,9 +882,30 @@ m = m.replace('railLabel("FILTER", VhsPalette.purple)', 'railLabel("FILTER", 0xF
 m = once(m, '        updateFlashUi()\n        updateNightVisionUi()\n        updateModeButtons()',
     '        updateFlashUi()\n        updateNightVisionUi()\n        updateModeButtons()',
     "confirm main camera toggle UI")
+# Enforce minimum native camera-button touch targets on compact landscape rails.
+def replace_in_method(source, start_sig, end_sig, old, new, label):
+    a = source.find(start_sig)
+    b = source.find(end_sig, a + len(start_sig)) if a >= 0 else -1
+    if a < 0 or b < 0:
+        raise SystemExit("RVHS 1.7 UI method boundary missing: " + label)
+    part = source[a:b]
+    if old not in part:
+        raise SystemExit("RVHS 1.7 UI size patch point missing: " + label)
+    return source[:a] + part.replace(old, new) + source[b:]
+
+m = replace_in_method(m, "    private fun buildLeftRail(): View {", "    private fun buildAuxRail(): View {", "dp(44)", "dp(48)", "left rail controls")
+m = replace_in_method(m, "    private fun buildAuxRail(): View {", "    private fun buildRightRail(): View {", "dp(44)", "dp(48)", "auxiliary controls")
+m = replace_in_method(m, "    private fun buildRightRail(): View {", "    private fun updateModeButtons() {", "dp(34)", "dp(48)", "right rail switches")
+m = replace_in_method(m, "    private fun buildRightRail(): View {", "    private fun updateModeButtons() {", "dp(42)", "dp(48)", "shutter control")
+m = replace_in_method(m, "    private fun buildRightRail(): View {", "    private fun updateModeButtons() {", "dp(30)", "dp(48)", "mode buttons")
+m = replace_in_method(m, "    private fun buildRightRail(): View {", "    private fun updateModeButtons() {", "dp(32)", "dp(50)", "mode container")
+# Camera-bound exposure compensation is reapplied after a lens switch.
+m = once(m, "            setTorch(flashEnabled)\n            updateCameraStatus()",
+    "            setTorch(flashEnabled)\n            setNightExposure(nightVisionActive)\n            updateCameraStatus()",
+    "restore NightShot exposure on camera bind")
 MAIN.write_text(m)
 
-# Configurable fisheye amount; the remap table is rebuilt only if size or strength changes.
+# Configurable fisheye amount; the remap table is rebuilt only if size or strength changes. the remap table is rebuilt only if size or strength changes.
 f = FRAME.read_text()
 f = once(f, "    private var smoothZoom = 1f\n",
     "    private var smoothZoom = 1f\n    @Volatile private var requestedFisheyeStrength = 0.12f\n    private var cachedFisheyeStrength = -1f\n",
