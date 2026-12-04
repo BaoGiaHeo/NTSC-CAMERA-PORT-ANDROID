@@ -903,6 +903,7 @@ class MainActivity : ComponentActivity() {
             val full = Bitmap.createScaledBitmap(filtered, original.width, original.height, true)
             filtered.recycle()
             scaled.recycle()
+            original.recycle()
             return full
         }
         return filtered
