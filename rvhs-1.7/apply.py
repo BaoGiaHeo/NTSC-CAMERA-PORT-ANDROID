@@ -798,7 +798,15 @@ FILTER = r'''
                 }
             }
             categoryPresets(index)
-            when (index) {
+            val keepCurrentTrial =
+                (initialStage == "digital" && index == 2 && !activeKey.contains("nightshot")) ||
+                (initialStage == "digital" && index == 5 && activeKey.contains("nightshot")) ||
+                (initialStage == "glitch" && index == 3) ||
+                (initialStage == "shader" && index == 4)
+            if (keepCurrentTrial) {
+                // TUNE must edit the exact active native look, never replace it with the first item.
+                renderControls(initialStage)
+            } else when (index) {
                 0 -> selectStagePreset(0, 0)
                 1 -> {
                     val names = try { assets.list("ntscrt/presets")?.filter { it.endsWith(".json") }?.sorted() ?: emptyList() } catch (_: Throwable) { emptyList() }
@@ -868,7 +876,7 @@ FILTER = r'''
 m = method(m, "    private fun showNtscrtFilterDialog() {", "    private fun showNtscrtPresetPicker() {", FILTER, "native Filter sheet")
 # Tune opens same filter interface, already initialized to the active look's stage.
 m = method(m, "    private fun showTuneDialog() {", "    private fun showLegacyTuneDialog() {",
-    "    private fun showTuneDialog() {\n        val name = activeNtscrtLookKey.lowercase(Locale.US)\n        val stage = when {\n            name.contains(\"nightshot\") || name.contains(\"digital\") -> \"digital\"\n            name.contains(\"shader\") || name.contains(\"crt\") -> \"shader\"\n            name.contains(\"glitch\") || name.contains(\"vcr\") || name.contains(\"tracking\") -> \"glitch\"\n            else -> \"ntsc\"\n        }\n        showFilterSheet(stage)\n    }\n\n",
+    "    private fun showTuneDialog() {\n        val name = activeNtscrtLookKey.lowercase(Locale.US)\n        val stage = when {\n            name.contains(\"nightshot\") -> \"digital\"\n            activeNtscrtLook.optJSONObject(\"shader\")?.optBoolean(\"enabled\", false) == true -> \"shader\"\n            activeNtscrtLook.optJSONObject(\"glitch\")?.optBoolean(\"enabled\", false) == true -> \"glitch\"\n            activeNtscrtLook.optJSONObject(\"digital\")?.optBoolean(\"enabled\", false) == true -> \"digital\"\n            else -> \"ntsc\"\n        }\n        showFilterSheet(stage)\n    }\n\n",
     "TUNE uses active native filter sheet")
 
 # Retire legacy dialog implementation, which previously could open a competing
