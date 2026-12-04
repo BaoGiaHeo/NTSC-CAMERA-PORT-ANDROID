@@ -1,0 +1,198 @@
+package com.ntscandroid.app
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.hardware.camera2.CaptureRequest
+import android.media.SoundPool
+import android.opengl.GLSurfaceView
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.util.Range
+import android.util.Size
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup.LayoutParams.MATCH_PARENT
+import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.Camera2Interop
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraInfo
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.core.content.ContextCompat
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+class MainActivity : ComponentActivity() {
+    private var nativeHandle = 0L
+    private val frameStore = FrameStore()
+    private val cameraExecutor = Executors.newSingleThreadExecutor()
+    private var reusableFrame: ByteBuffer? = null
+    @Volatile private var outputWidth = 0
+    @Volatile private var outputHeight = 0
+    @Volatile private var videoRecorder: VideoRecorder? = null
+    @Volatile private var photoRequested = false
+    @Volatile private var recordingActive = false
+    @Volatile private var recordingStartedAtMs = 0L
+
+    private var cameraProvider: ProcessCameraProvider? = null
+    private var boundCamera: Camera? = null
+    private var availableCameras: List<CameraInfo> = emptyList()
+    private var selectedCameraIndex = 0
+    private val requestedSizes = arrayOf(Size(640, 480), Size(960, 720), Size(1440, 1080))
+    private val resolutionLabels = arrayOf("480P", "720P", "1080P")
+    private var resolutionIndex = 1
+    private var targetFps = 30
+
+    @Volatile private var zoomTarget = 1f
+    @Volatile private var trackingLevel = 0.35f
+    @Volatile private var noiseLevel = 0.35f
+    @Volatile private var osdMode = VhsFrameProcessor.OSD_FULL
+    @Volatile private var nightVisionActive = false
+    @Volatile private var fisheyeEnabled = true
+    private var lightMode = 0 // 0 = flash off, 1 = torch, 2 = Night Vision
+    private var videoMode = false
+    private var filterIndex = 1
+    private var tapeAmbienceEnabled = true
+
+    private lateinit var frameProcessor: VhsFrameProcessor
+    private val tapeAudio = VhsTapeAudio()
+    private val zoomHandler = Handler(Looper.getMainLooper())
+    private var soundPool: SoundPool? = null
+    private var clickSound = 0
+    private var shutterSound = 0
+
+    private lateinit var glView: GLSurfaceView
+    private lateinit var glRenderer: FrameRenderer
+    private lateinit var cameraSwitchButton: VhsButton
+    private lateinit var flashButton: VhsButton
+    private lateinit var osdButton: VhsButton
+    private lateinit var fpsButton: VhsButton
+    private lateinit var resolutionButton: VhsButton
+    private lateinit var captureButton: VhsButton
+    private lateinit var videoModeButton: VhsButton
+    private lateinit var photoModeButton: VhsButton
+    private lateinit var filterButton: VhsButton
+    private lateinit var zoomReadout: TextView
+
+    private val parameterIds = intArrayOf(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11)
+    private val parameterNames = arrayOf(
+        "Snow", "Luma smear", "Composite noise", "Chroma noise", "Chroma phase noise",
+        "Head switching", "Tracking noise", "Edge wave", "Ringing", "Chroma loss", "VHS sharpen"
+    )
+    private val parameterValues = floatArrayOf(0.25f, 0.50f, 0.35f, 0.35f, 0.25f, 0.35f, 0f, 0.15f, 0.40f, 0.05f, 0.15f)
+    private val sliders = ArrayList<SeekBar>()
+
+    private data class Preset(val name: String, val values: FloatArray, val tape: Int)
+    private val presets = listOf(
+        Preset("Clean NTSC", floatArrayOf(0.10f, 0.30f, 0.15f, 0.10f, 0.05f, 0f, 0f, 0f, 0.30f, 0f, 0f), 0),
+        Preset("VHS SP", floatArrayOf(0.25f, 0.50f, 0.35f, 0.35f, 0.25f, 0.35f, 0f, 0.15f, 0.40f, 0.05f, 0.15f), 1),
+        Preset("VHS LP worn", floatArrayOf(0.40f, 0.60f, 0.50f, 0.50f, 0.40f, 0.60f, 0.35f, 0.35f, 0.50f, 0.15f, 0.20f), 2),
+        Preset("Broken tape", floatArrayOf(0.60f, 0.80f, 0.65f, 0.65f, 0.60f, 0.90f, 0.80f, 0.70f, 0.70f, 0.35f, 0.30f), 3)
+    )
+
+    private val permissionLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        if (result[Manifest.permission.CAMERA] == true || hasPermission(Manifest.permission.CAMERA)) startCamera()
+        else toast("Camera permission is required")
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        @Suppress("DEPRECATION")
+        window.decorView.systemUiVisibility = (
+            View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+            )
+
+        nativeHandle = NtscNative.create()
+        frameProcessor = VhsFrameProcessor(this)
+        prepareUiSounds()
+        buildUi()
+        applyPreset(filterIndex)
+
+        if (hasPermission(Manifest.permission.CAMERA)) startCamera()
+        else permissionLauncher.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::glView.isInitialized) glView.onResume()
+        if (tapeAmbienceEnabled) tapeAudio.start()
+    }
+
+    override fun onPause() {
+        setTorch(false)
+        stopRecording()
+        tapeAudio.stop()
+        if (::glView.isInitialized) glView.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        cameraProvider?.unbindAll()
+        tapeAudio.stop()
+        try { soundPool?.release() } catch (_: Exception) { }
+        soundPool = null
+        frameProcessor.release()
+        cameraExecutor.shutdown()
+        cameraExecutor.awaitTermination(3, TimeUnit.SECONDS)
+        if (nativeHandle != 0L) NtscNative.destroy(nativeHandle)
+        nativeHandle = 0L
+        super.onDestroy()
+    }
+
+    private fun prepareUiSounds() {
+        soundPool = SoundPool.Builder().setMaxStreams(3).build()
+        clickSound = soundPool?.load(this, R.raw.vhs_click, 1) ?: 0
+        shutterSound = soundPool?.load(this, R.raw.vhs_shutter, 1) ?: 0
+    }
+
+    private fun playClick() { if (clickSound != 0) soundPool?.play(clickSound, 0.45f, 0.45f, 1, 0, 1f) }
+    private fun playShutter() { if (shutterSound != 0) soundPool?.play(shutterSound, 0.75f, 0.75f, 1, 0, 1f) }
+
+    private fun startCamera() {
+        val future = ProcessCameraProvider.getInstance(this)
+        future.addListener({
+            cameraProvider = future.get()
+            refreshCameraList()
+            bindCamera()
+        }, ContextCompat.getMainExecutor(this))
+    }
+
+    private fun refreshCameraList() {
+        availableCameras = cameraProvider?.availableCameraInfos ?: emptyList()
+        if (availableCameras.isEmpty()) {
+            if (::cameraSwitchButton.isInitialized) cameraSwitchButton.text = "NO CAM"
+            return
+        }
+        selectedCameraIndex = selectedCameraIndex.coerceIn(0, availableCameras.lastIndex)
+        updateCameraStatus()
+    }
+
+    private fun cameraId(info: CameraInfo): String = try { Camera2CameraInfo.from(info).cameraId } catch (_: Exception) { "?" }
+
