@@ -239,7 +239,7 @@ SETTINGS = r'''
         val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         header.addView(text("Setting", 22f, Color.WHITE, true), LinearLayout.LayoutParams(0, d(48), 1f))
         val close = button("×").apply { textSize = 22f; minWidth = d(48); setOnClickListener { dialog.dismiss() } }
-        header.addView(close, LinearLayout.LayoutParams(d(48), d(44)))
+        header.addView(close, LinearLayout.LayoutParams(d(48), d(48)))
         root.addView(header)
 
         val scroll = ScrollView(this)
@@ -285,6 +285,7 @@ SETTINGS = r'''
             if (!it) {
                 flashEnabled = nightVisionActive
                 setTorch(flashEnabled)
+                setNightExposure(nightVisionActive)
                 updateFlashUi()
             }
             updateNightVisionUi()
@@ -385,6 +386,24 @@ SETTINGS = r'''
             aboutText.visibility = if (aboutExpanded) View.VISIBLE else View.GONE
         }
         rows.addView(aboutRow)
+        var sheetTouchY = 0f
+        root.setOnTouchListener { _, event ->
+            when (event.action) {
+                MotionEvent.ACTION_DOWN -> { sheetTouchY = event.rawY; true }
+                MotionEvent.ACTION_UP -> {
+                    val dismiss = event.rawY - sheetTouchY > d(80)
+                    if (dismiss) dialog.dismiss()
+                    dismiss
+                }
+                else -> false
+            }
+        }
+        dialog.setOnKeyListener { _, keyCode, event ->
+            if (keyCode == android.view.KeyEvent.KEYCODE_ESCAPE && event.action == android.view.KeyEvent.ACTION_UP) {
+                dialog.dismiss()
+                true
+            } else false
+        }
         dialog.setContentView(root)
         dialog.setCanceledOnTouchOutside(true)
         dialog.setCancelable(true)
@@ -440,7 +459,7 @@ FILTER = r'''
             text = value
             isAllCaps = false
             textSize = 11f
-            minHeight = d(44)
+            minHeight = d(48)
             setTextColor(if (active) phosphor else 0xFFE4E8E6.toInt())
             background = android.graphics.drawable.GradientDrawable().apply {
                 setColor(if (active) 0xFF24372A.toInt() else 0xFF24272B.toInt())
@@ -508,8 +527,8 @@ FILTER = r'''
         val footer = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         val cancel = sheetButton("Cancel")
         val apply = sheetButton("Apply", true)
-        footer.addView(cancel, LinearLayout.LayoutParams(d(104), d(44)).apply { marginEnd = d(8) })
-        footer.addView(apply, LinearLayout.LayoutParams(d(112), d(44)))
+        footer.addView(cancel, LinearLayout.LayoutParams(d(104), d(48)).apply { marginEnd = d(8) })
+        footer.addView(apply, LinearLayout.LayoutParams(d(112), d(48)))
         root.addView(footer, LinearLayout.LayoutParams(MATCH_PARENT, d(50)))
 
         val categoryNames = arrayOf(
@@ -792,7 +811,12 @@ FILTER = r'''
         }
 
         cancel.setOnClickListener {
-            setActiveNtscrtLook(originalLook, originalKey)
+            activeNtscrtLook = JSONObject(originalLook.toString())
+            activeNtscrtLookKey = originalKey
+            ntscrtLookStates[originalKey] = JSONObject(originalLook.toString())
+            scheduleNtscrtLookApply(0L)
+            filterButton.contentDescription = originalKey
+            filterButton.stateStyle(originalKey != "NTSC · Default", phosphor)
             dialog.dismiss()
         }
         apply.setOnClickListener {
