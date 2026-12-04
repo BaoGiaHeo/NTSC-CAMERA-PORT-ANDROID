@@ -432,37 +432,11 @@ CYCLE_REPLACEMENT = r'''    private fun updateFlashUi() {
 text = replace_method(text, '    private fun cycleFlashNightVision() {', '    private fun setTorch(enabled: Boolean) {',
                      CYCLE_REPLACEMENT, "separate Flash and Night Vision handlers")
 
-SETTINGS = r'''    private fun showSettingsDialog() {
-        val items = arrayOf(
-            "Fisheye: " + if (fisheyeEnabled) "ON" else "OFF",
-            "Night Vision: " + if (nightVisionActive) "ON" else "OFF",
-            "VHS tape ambience: " + if (tapeAmbienceEnabled) "ON" else "OFF",
-            "Reset Tracking + Noise",
-            "About · NTSC Cam Beta 1.5"
-        )
-        AlertDialog.Builder(this).setTitle("VCR CONFIGURATION").setItems(items) { _, which ->
-            when (which) {
-                0 -> {
-                    fisheyeEnabled = !fisheyeEnabled
-                    toast("Fisheye " + if (fisheyeEnabled) "ON" else "OFF")
-                }
-                1 -> toggleNightVision()
-                2 -> {
-                    tapeAmbienceEnabled = !tapeAmbienceEnabled
-                    if (tapeAmbienceEnabled) tapeAudio.start() else tapeAudio.stop()
-                    toast("VHS ambience " + if (tapeAmbienceEnabled) "ON" else "OFF")
-                }
-                3 -> setTrackingNoise(0f, 0.15f)
-                4 -> AlertDialog.Builder(this)
-                    .setTitle("NTSC CAM · BETA 1.5")
-                    .setMessage("NTSCRT 0.30.3 filters and VHS camera pipeline\nFisheye follows crop zoom; OSD is composited last\nFlash torch and Night Vision are independent\nDeveloper: Baoaka06")
-                    .setPositiveButton("OK", null).show()
-            }
-        }.setNegativeButton("CLOSE", null).show()
-    }
-
-'''
-text = replace_method(text, '    private fun showSettingsDialog() {', '    private fun railLabel(', SETTINGS, "Beta 1.5 settings dialog")
+# Keep the NTSCRT helper block injected after showSettingsDialog intact.
+# Only refresh the old help text and version caption in place.
+text = text.replace('"NightShot Plus is toggled from the Flash button"', '"FLASH and NIGHT VISION have separate controls"')
+text = text.replace('Use FLASH button: Flash OFF → Flash ON → Night Vision', 'Use the independent FLASH and NIGHT VISION buttons')
+text = text.replace('NTSC CAM · BETA 1.4', 'NTSC CAM · BETA 1.5')
 
 # Keep user-facing schema diagnostics from the initialization phase. The
 # Beta 1.4 helper layout can differ between assembled source snapshots, so do
