@@ -95,20 +95,10 @@ class VhsFrameProcessor(context: Context) {
         canvas.drawColor(Color.BLACK)
         canvas.save()
         canvas.scale(smoothZoom, smoothZoom, w / 2f, h / 2f)
-        canvas.drawBitmap(src, 0f, 0f, imagePaint)
+        canvas.drawBitmap(src, 0f, 0f, if (nightVision) nightPaint else imagePaint)
         canvas.restore()
 
         if (fisheyeEnabled) applyFisheye(dst, w, h)
-
-        // Night Vision is a separate image grade, never a Flash state.
-        if (nightVision) {
-            val graded = Canvas(dst)
-            val overlay = Paint(Paint.ANTI_ALIAS_FLAG).apply { colorFilter = nightPaint.colorFilter }
-            val copy = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            Canvas(copy).drawBitmap(dst, 0f, 0f, imagePaint)
-            graded.drawBitmap(copy, 0f, 0f, overlay)
-            copy.recycle()
-        }
 
         // OSD is the final layer. It is not warped by fisheye or modified by
         // NTSCRT/NTSC filters, and remains visible in preview, photos and MP4.
