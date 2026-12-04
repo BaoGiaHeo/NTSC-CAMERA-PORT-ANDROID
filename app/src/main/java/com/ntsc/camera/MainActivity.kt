@@ -495,8 +495,9 @@ class MainActivity : ComponentActivity() {
             notifyJs("onNativeError", "Camera is not ready for zoom")
             return
         }
-        val latestMax = current.cameraInfo.zoomState.value?.maxZoomRatio ?: resolveMaxZoom(current)
-        maxZoom = min(24f, max(1f, latestMax))
+        val cameraXMax = current.cameraInfo.zoomState.value?.maxZoomRatio ?: 1f
+        val camera2Max = resolveMaxZoom(current)
+        maxZoom = min(24f, max(1f, max(cameraXMax, camera2Max)))
         val actual = value.coerceIn(1f, if (fisheyeEnabled) 1f else maxZoom)
         outputZoomRatio = actual
         zoomBarVisible = true
