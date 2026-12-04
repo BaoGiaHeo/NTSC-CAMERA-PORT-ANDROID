@@ -28,6 +28,12 @@ def replace_method(source, start_sig, next_sig, replacement, label):
     return source[:start] + replacement + source[end:]
 
 text = MAIN.read_text()
+text = replace_once(
+    text,
+    '    private var reusableFrame: ByteBuffer? = null\\n',
+    '    private var reusableFrame: ByteBuffer? = null\\n    private var reusableNtscrtFrame: ByteBuffer? = null\\n',
+    "separate input and filtered frame buffers"
+)
 
 # 1) Explicit error state. Never silently hide a failed native load / preset parse.
 text = replace_once(
@@ -83,6 +89,122 @@ text = replace_once(
     "post-filter zoom/fisheye/Night Vision/OSD composition"
 )
 text = text.replace('glRenderer.setEffects(false, fisheyeEnabled)', 'glRenderer.setEffects(false, false)')
+
+ANALYZE_PIPELINE = r'''    private fun analyze(image: ImageProxy) {
+        try {
+            val h = nativeHandle
+            if (h == 0L && ntscrtHandle == 0L) return
+            val plane = image.planes[0]
+            val srcWidth = image.width
+            val srcHeight = image.height
+            val rotation = image.imageInfo.rotationDegrees
+            val outWidth = if (rotation == 90 || rotation == 270) srcHeight else srcWidth
+            val outHeight = if (rotation == 90 || rotation == 270) srcWidth else srcHeight
+
+            var inputFrame = reusableFrame
+            if (inputFrame == null || inputFrame.capacity() < outWidth * outHeight * 4) {
+                inputFrame = ByteBuffer.allocateDirect(outWidth * outHeight * 4).order(ByteOrder.nativeOrder())
+                reusableFrame = inputFrame
+            }
+            inputFrame.clear()
+            val frontLens = availableCameras.getOrNull(selectedCameraIndex)?.lensFacing == CameraSelector.LENS_FACING_FRONT
+            plane.buffer.position(0)
+
+            // Rotate/mirror raw RGBA only. No NTSC filter is applied yet.
+            val prepared = ntscrtHandle != 0L && try {
+                NtscrtNative.nativePrepareFrame(
+                    plane.buffer, plane.rowStride, srcWidth, srcHeight, rotation, frontLens, inputFrame
+                )
+            } catch (_: Throwable) { false }
+
+            if (prepared) {
+                // Crop zoom and fisheye the camera pixels, then draw OSD last.
+                // OSD remains fixed in the preview and is not barrel-distorted.
+                frameProcessor.processInPlace(
+                    inputFrame, outWidth, outHeight, zoomTarget, fisheyeEnabled, nightVisionActive, osdMode,
+                    recordingActive, recordingStartedAtMs
+                )
+
+                // Apply the selected NTSCRT look to the complete composite,
+                // including OSD. This runs after fisheye and crop zoom.
+                var filteredFrame = reusableNtscrtFrame
+                if (filteredFrame == null || filteredFrame.capacity() < outWidth * outHeight * 4) {
+                    filteredFrame = ByteBuffer.allocateDirect(outWidth * outHeight * 4).order(ByteOrder.nativeOrder())
+                }
+                filteredFrame.clear()
+                val ntscrtOk = ntscrtHandle != 0L && try {
+                    NtscrtNative.nativeProcess(
+                        ntscrtHandle, inputFrame, outWidth * 4, outWidth, outHeight,
+                        0, false, filteredFrame, ntscrtFrame++
+                    )
+                } catch (_: Throwable) { false }
+
+                val finalFrame: ByteBuffer
+                if (ntscrtOk) {
+                    finalFrame = filteredFrame
+                    reusableNtscrtFrame = frameStore.swap(finalFrame, outWidth, outHeight)
+                    reusableFrame = inputFrame
+                } else {
+                    // A failed GPU frame can still use legacy NTSC on the
+                    // same composite rather than dropping the camera frame.
+                    val legacyOk = h != 0L && NtscNative.process(
+                        h, inputFrame, outWidth * 4, outWidth, outHeight, 0, false, filteredFrame
+                    )
+                    if (legacyOk) {
+                        finalFrame = filteredFrame
+                        reusableNtscrtFrame = frameStore.swap(finalFrame, outWidth, outHeight)
+                        reusableFrame = inputFrame
+                    } else {
+                        finalFrame = inputFrame
+                        reusableFrame = frameStore.swap(finalFrame, outWidth, outHeight)
+                        reusableNtscrtFrame = filteredFrame
+                    }
+                }
+                publishCameraFrame(finalFrame, outWidth, outHeight)
+            } else {
+                // Safe fallback if the NTSCRT shared library itself cannot load.
+                val ok = h != 0L && NtscNative.process(
+                    h, plane.buffer, plane.rowStride, srcWidth, srcHeight, rotation, frontLens, inputFrame
+                )
+                if (!ok) { reusableFrame = inputFrame; return }
+                frameProcessor.processInPlace(
+                    inputFrame, outWidth, outHeight, zoomTarget, fisheyeEnabled, nightVisionActive, osdMode,
+                    recordingActive, recordingStartedAtMs
+                )
+                reusableFrame = frameStore.swap(inputFrame, outWidth, outHeight)
+                publishCameraFrame(inputFrame, outWidth, outHeight)
+            }
+        } catch (_: Exception) {
+        } finally {
+            image.close()
+        }
+    }
+
+    private fun publishCameraFrame(frame: ByteBuffer, width: Int, height: Int) {
+        outputWidth = width
+        outputHeight = height
+        frame.position(0)
+        val recorder = videoRecorder
+        if (recorder != null && recorder.matches(width, height)) {
+            try { recorder.encodeFrame(frame) } catch (_: Exception) { }
+        }
+        if (photoRequested) {
+            photoRequested = false
+            savePhoto(frame, width, height)
+        }
+        frame.position(0)
+        glView.requestRender()
+    }
+
+'''
+text = replace_method(
+    text,
+    '    private fun analyze(image: ImageProxy) {',
+    '    private fun savePhoto(frame: ByteBuffer, width: Int, height: Int) {',
+    ANALYZE_PIPELINE,
+    "filter OSD composite after zoom and fisheye"
+)
+
 
 # 4) Replace the over-height rails with compact controls sized for short
 #    landscape screens. The Filter launcher moves to the auxiliary rail.
