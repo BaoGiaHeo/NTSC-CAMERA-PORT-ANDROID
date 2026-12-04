@@ -344,6 +344,11 @@ text = replace_method(
     "remove source/license dialog method"
 )
 
+# Remove any remaining dispatch reference to the removed source/license screen.
+text = text.replace("showNtscrtSources()", "Unit")
+if "showNtscrtSources" in text:
+    raise SystemExit("Source/license UI reference remains in MainActivity")
+
 # Rename user-facing app titles, but keep NTSCRT/NTSC engine identifiers.
 for old, new in [
     ('"NTSC CAM · BETA 1.5"', '"RVHS · 1.1"'),
