@@ -57,7 +57,7 @@ def replace_once(old, new, label):
     text = text.replace(old, new, 1)
 
 replace_once("import android.widget.Button\n", "import android.widget.Button\nimport android.widget.CheckBox\n", "CheckBox import")
-replace_once("import java.nio.ByteBuffer\n", "import java.nio.ByteBuffer\nimport java.io.File\nimport java.io.FileOutputStream\nimport org.json.JSONArray\nimport org.json.JSONObject\n", "asset and JSON imports")
+replace_once("import java.nio.ByteBuffer\n", "import java.nio.ByteBuffer\nimport java.io.File\nimport java.io.FileOutputStream\nimport org.json.JSONArray\nimport org.json.JSONObject\nimport java.util.Locale\n", "asset and JSON imports")
 replace_once("private var nativeHandle = 0L\n", """private var nativeHandle = 0L
     private var ntscrtHandle = 0L
     @Volatile private var ntscrtFrame = 0L
@@ -69,7 +69,7 @@ replace_once("@Volatile private var fisheyeEnabled = true", "@Volatile private v
 replace_once("nativeHandle = NtscNative.create()\n        frameProcessor", """nativeHandle = NtscNative.create()
         ntscrtShaderDirectory = prepareNtscrtAssets()
         ntscrtHandle = try { NtscrtNative.nativeCreate(ntscrtShaderDirectory) } catch (_: Throwable) { 0L }
-        ntscrtSchema = try { JSONObject(NtscrtNative.nativeDescribe()) } catch (_: Throwable) { null }
+        ntscrtSchema = try { JSONObject(NtscrtNative.nativeDescribe(ntscrtShaderDirectory)) } catch (_: Throwable) { null }
         if (ntscrtHandle != 0L) NtscrtNative.nativeSetLook(ntscrtHandle, activeNtscrtLook.toString())
         frameProcessor""", "NTSCRT init")
 replace_once("if (nativeHandle != 0L) NtscNative.destroy(nativeHandle)\n        nativeHandle = 0L", """if (ntscrtHandle != 0L) NtscrtNative.nativeDestroy(ntscrtHandle)
@@ -141,6 +141,42 @@ HELPERS = r'''
         toast(if (ok) label else "$label · NTSCRT unavailable, using legacy NTSC")
     }
 
+    private fun buildNightshotPlusLook(): JSONObject {
+        val look = defaultNtscrtLook()
+        // NTSCRT's CCD/video path: one-chip camcorder sensor, low-light
+        // gain/noise and interline vertical smear, followed by analog VCR.
+        val digital = JSONObject()
+            .put("frame_rate", 30.0)
+            .put("fields", 0.0)
+            .put("sensor", 2.0)
+            .put("smear", 0.9)
+            .put("aliasing", 0.12)
+            .put("sensor_noise", 0.5)
+            .put("low_light_noise", 0.8)
+            .put("noise_reduction", 0.12)
+            .put("ccd_response", 0.7)
+            .put("white_balance", 0.0)
+            .put("tint", -0.9)
+            .put("saturation", 0.22)
+            .put("sharpening", 0.15)
+            .put("sharpening_width", 2.0)
+        look.put("digital", JSONObject().put("enabled", true).put("values", digital))
+        look.put("downscale", JSONObject().put("enabled", true).put("width", 640).put("method", "nearest"))
+        val vcr = JSONObject()
+            .put("vcr", 1.0)
+            .put("tracking_offset", 0.45)
+            .put("signal_strength", 0.85)
+            .put("head_switch", 0.5)
+            .put("head_wear", 0.2)
+            .put("tape_wear", 0.25)
+            .put("tape_dropouts", 0.12)
+            .put("tape_scratches", 0.05)
+            .put("transport_flutter", 0.15)
+            .put("brightness", 0.0)
+        look.put("glitch", JSONObject().put("enabled", true).put("values", vcr))
+        return look
+    }
+
     private fun showNtscrtFilterDialog() {
         val choices = arrayOf(
             "NTSC · Default",
@@ -165,7 +201,7 @@ HELPERS = r'''
                     }
                     4 -> showNtscrtShaderPicker()
                     5 -> showNtscrtStageControls("ntsc")
-                    6 -> showNtscrtSources()
+                    6 -> {\n                        lookBeforeNightshot = JSONObject(activeNtscrtLook.toString())\n                        setActiveNtscrtLook(buildNightshotPlusLook(), "Sony NightShot Plus")\n                        toast("CCD-style NightShot simulation · RGB approximation; phone IR-cut filter remains")\n                    }\n                    7 -> showNtscrtSources()
                 }
             }.setNegativeButton("CLOSE", null).show()
     }
@@ -204,7 +240,7 @@ HELPERS = r'''
         val items = Array(shaders.length()) { i -> shaders.optJSONObject(i)?.optString("name", "Shader $i") ?: "Shader $i" }
         AlertDialog.Builder(this).setTitle("CRT SHADER")
             .setItems(items) { _, index ->
-                val shader = shaders.optJSONObject(index) ?: return@setItems
+                val shader = shaders.optJSONObject(index) ?: return@setItems\n                ntscrtSchema?.put("shader", shader.optJSONArray("params") ?: JSONArray())
                 val look = defaultNtscrtLook()
                 look.put("shader", JSONObject().put("enabled", true).put("preset", shader.optString("id")).put("params", JSONObject()))
                 look.put("downscale", JSONObject().put("enabled", true).put("width", 640).put("method", "nearest"))
@@ -358,6 +394,7 @@ HELPERS = r'''
         }.setNegativeButton("CLOSE", null).show()
     }
 '''
+HELPERS = HELPERS.replace(r"\\${", "${")
 if '    private fun railLabel' not in text:
     raise SystemExit("MainActivity injection point not found")
 text = text.replace('    private fun railLabel', HELPERS + '\n    private fun railLabel', 1)
