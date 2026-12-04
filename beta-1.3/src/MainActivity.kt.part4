@@ -1,0 +1,92 @@
+        rail.addView(railLabel("FLASH", VhsPalette.yellow), LinearLayout.LayoutParams(MATCH_PARENT, dp(24)))
+        flashButton = VhsButton(this, "ϟ", VhsPalette.yellow).apply { textSize = 26f; setOnClickListener { cycleFlashNightVision() } }
+        rail.addView(flashButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(66)).apply { bottomMargin = dp(13) })
+
+        captureButton = VhsButton(this, "●").apply {
+            textSize = 39f; setTextColor(0xFF242424.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xFFF4F4F4.toInt()); setStroke(dp(5), 0xFF151619.toInt()) }
+            setOnClickListener { capture() }
+        }
+        rail.addView(captureButton, LinearLayout.LayoutParams(dp(76), dp(76)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(12) })
+
+        rail.addView(railLabel("MODES"), LinearLayout.LayoutParams(MATCH_PARENT, dp(23)))
+        val modes = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        videoModeButton = VhsButton(this, "▶").apply { textSize = 18f; setOnClickListener { videoMode = true; updateModeButtons(); playClick() } }
+        photoModeButton = VhsButton(this, "▣").apply { textSize = 18f; setOnClickListener { videoMode = false; updateModeButtons(); playClick() } }
+        modes.addView(videoModeButton, LinearLayout.LayoutParams(0, dp(52), 1f))
+        modes.addView(photoModeButton, LinearLayout.LayoutParams(0, dp(52), 1f))
+        rail.addView(modes, LinearLayout.LayoutParams(MATCH_PARENT, dp(56)).apply { bottomMargin = dp(9) })
+
+        rail.addView(railLabel("FILTER", VhsPalette.purple), LinearLayout.LayoutParams(MATCH_PARENT, dp(24)))
+        filterButton = VhsButton(this, "▤", VhsPalette.purple).apply { textSize = 26f; setOnClickListener {
+            filterIndex = (filterIndex + 1) % presets.size
+            applyPreset(filterIndex)
+            playClick()
+            toast(presets[filterIndex].name)
+        } }
+        rail.addView(filterButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(64)))
+        updateModeButtons()
+        return rail
+    }
+
+    private fun updateModeButtons() {
+        if (!::videoModeButton.isInitialized || !::photoModeButton.isInitialized) return
+        videoModeButton.stateStyle(videoMode, VhsPalette.faceTop)
+        photoModeButton.stateStyle(!videoMode, VhsPalette.faceTop)
+        captureButton.contentDescription = if (videoMode) "Start or stop recording" else "Take photo"
+    }
+
+    private fun showTuneDialog() {
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), dp(8)) }
+        sliders.clear()
+        for (i in parameterNames.indices) {
+            list.addView(TextView(this).apply { text = "${parameterNames[i]} · ${(parameterValues[i] * 100).toInt()}%"; textSize = 12f })
+            val slider = SeekBar(this).apply { max = 100; progress = (parameterValues[i] * 100).toInt() }
+            slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (!fromUser || nativeHandle == 0L) return
+                    parameterValues[i] = progress / 100f
+                    NtscNative.setParam(nativeHandle, parameterIds[i], parameterValues[i])
+                    if (i == 2) noiseLevel = parameterValues[i]
+                    if (i == 6) trackingLevel = parameterValues[i]
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) { }
+                override fun onStopTrackingTouch(seekBar: SeekBar?) { }
+            })
+            sliders.add(slider)
+            list.addView(slider)
+        }
+        scroll.addView(list)
+        AlertDialog.Builder(this).setTitle("VHS TAPE · MANUAL TUNING").setView(scroll).setPositiveButton("DONE", null).show()
+    }
+
+    private fun showSettingsDialog() {
+        val items = arrayOf(
+            "Night Vision is toggled from the Flash button",
+            "Fisheye: ${if (fisheyeEnabled) "ON" else "OFF"}",
+            "VHS tape ambience: ${if (tapeAmbienceEnabled) "ON" else "OFF"}",
+            "Reset Tracking + Noise",
+            "About · NTSC Cam Beta 1.3"
+        )
+        AlertDialog.Builder(this).setTitle("VCR CONFIGURATION").setItems(items) { _, which ->
+            when (which) {
+                0 -> toast("Use FLASH button: Flash OFF → Flash ON → Night Vision")
+                1 -> { fisheyeEnabled = !fisheyeEnabled; glRenderer.setEffects(false, fisheyeEnabled); toast("Fisheye ${if (fisheyeEnabled) "ON" else "OFF"}") }
+                2 -> { tapeAmbienceEnabled = !tapeAmbienceEnabled; if (tapeAmbienceEnabled) tapeAudio.start() else tapeAudio.stop(); toast("VHS ambience ${if (tapeAmbienceEnabled) "ON" else "OFF"}") }
+                3 -> setTrackingNoise(0f, 0.15f)
+                4 -> AlertDialog.Builder(this).setTitle("NTSC CAM · BETA 1.3").setMessage("VHS camcorder-style capture\nOSD is baked into processed frames\nDeveloper: Baoaka06\nVCR OSD Mono typeface").setPositiveButton("OK", null).show()
+            }
+        }.setNegativeButton("CLOSE", null).show()
+    }
+
+    private fun railLabel(textValue: String, color: Int = VhsPalette.text) = TextView(this).apply {
+        text = textValue; gravity = Gravity.CENTER; setTextColor(color); textSize = 11f
+        typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+        letterSpacing = 0.08f
+    }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
+    private fun hasPermission(permission: String) = ContextCompat.checkSelfPermission(this, permission) == PackageManager.PERMISSION_GRANTED
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+}
