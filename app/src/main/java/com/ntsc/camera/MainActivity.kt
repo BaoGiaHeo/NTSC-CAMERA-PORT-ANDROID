@@ -389,7 +389,8 @@ class MainActivity : ComponentActivity() {
             camera?.cameraControl?.setZoomRatio(1f)
             camera?.cameraInfo?.zoomState?.observe(this) { zoom ->
                 if (zoom != null) {
-                    maxZoom = min(24f, max(1f, zoom.maxZoomRatio))
+                    val camera2Max = resolveMaxZoom(camera)
+                    maxZoom = min(24f, max(1f, max(zoom.maxZoomRatio, camera2Max)))
                     notifyJs("onNativeZoomInfo", "${maxZoom},${zoom.zoomRatio}")
                 }
             }
