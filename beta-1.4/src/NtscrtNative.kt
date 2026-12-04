@@ -19,7 +19,7 @@ class NtscrtNative {
             output: ByteBuffer,
             frameNumber: Long
         ): Boolean
-        @JvmStatic external fun nativeDescribe(): String
+        @JvmStatic external fun nativeDescribe(shaderDirectory: String): String
         @JvmStatic external fun nativeDestroy(handle: Long)
     }
 }
