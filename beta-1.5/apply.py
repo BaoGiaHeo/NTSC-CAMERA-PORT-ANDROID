@@ -125,7 +125,7 @@ LEFT_RAIL = r'''    private fun buildLeftRail(): View {
         rocker.addView(tele, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         rocker.addView(View(this).apply { setBackgroundColor(0xFF111214.toInt()) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)))
         rocker.addView(wide, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
-        rail.addView(rocker, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f).apply { weight = 1f; minimumHeight = dp(92) })
+        rail.addView(rocker, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
         zoomReadout = TextView(this).apply {
             text = "T IN  /  W OUT"
             textSize = 7f
@@ -196,11 +196,11 @@ RIGHT_RAIL = r'''    private fun buildRightRail(): View {
         val rail = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(4), dp(5), dp(4), dp(5))
+            setPadding(dp(2), dp(3), dp(2), dp(3))
             setBackgroundColor(VhsPalette.rail)
         }
 
-        rail.addView(railLabel("SWITCH"), LinearLayout.LayoutParams(MATCH_PARENT, dp(16)))
+        rail.addView(railLabel("SWITCH"), LinearLayout.LayoutParams(MATCH_PARENT, dp(12)))
         cameraSwitchButton = VhsButton(this, "↔").apply {
             textSize = 20f
             setOnClickListener {
@@ -211,21 +211,21 @@ RIGHT_RAIL = r'''    private fun buildRightRail(): View {
                 }
             }
         }
-        rail.addView(cameraSwitchButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(42)).apply { bottomMargin = dp(4) })
+        rail.addView(cameraSwitchButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(34)).apply { bottomMargin = dp(2) })
 
-        rail.addView(railLabel("FLASH", VhsPalette.yellow), LinearLayout.LayoutParams(MATCH_PARENT, dp(16)))
+        rail.addView(railLabel("FLASH", VhsPalette.yellow), LinearLayout.LayoutParams(MATCH_PARENT, dp(12)))
         flashButton = VhsButton(this, "FLASH", VhsPalette.yellow).apply {
             textSize = 10f
             setOnClickListener { toggleFlash() }
         }
-        rail.addView(flashButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(43)).apply { bottomMargin = dp(4) })
+        rail.addView(flashButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(34)).apply { bottomMargin = dp(2) })
 
-        rail.addView(railLabel("NIGHT"), LinearLayout.LayoutParams(MATCH_PARENT, dp(16)))
+        rail.addView(railLabel("NIGHT"), LinearLayout.LayoutParams(MATCH_PARENT, dp(12)))
         nightVisionButton = VhsButton(this, "VISION", 0xFFB7E9B7.toInt()).apply {
             textSize = 10f
             setOnClickListener { toggleNightVision() }
         }
-        rail.addView(nightVisionButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(43)).apply { bottomMargin = dp(5) })
+        rail.addView(nightVisionButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(34)).apply { bottomMargin = dp(3) })
 
         captureButton = VhsButton(this, "●").apply {
             textSize = 30f
@@ -237,9 +237,9 @@ RIGHT_RAIL = r'''    private fun buildRightRail(): View {
             }
             setOnClickListener { capture() }
         }
-        rail.addView(captureButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(52)).apply { bottomMargin = dp(4) })
+        rail.addView(captureButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(42)).apply { bottomMargin = dp(2) })
 
-        rail.addView(railLabel("MODE"), LinearLayout.LayoutParams(MATCH_PARENT, dp(16)))
+        rail.addView(railLabel("MODE"), LinearLayout.LayoutParams(MATCH_PARENT, dp(12)))
         val modes = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -252,9 +252,9 @@ RIGHT_RAIL = r'''    private fun buildRightRail(): View {
             textSize = 15f
             setOnClickListener { videoMode = false; updateModeButtons(); playClick() }
         }
-        modes.addView(videoModeButton, LinearLayout.LayoutParams(0, dp(36), 1f).apply { marginEnd = dp(2) })
-        modes.addView(photoModeButton, LinearLayout.LayoutParams(0, dp(36), 1f))
-        rail.addView(modes, LinearLayout.LayoutParams(MATCH_PARENT, dp(38)))
+        modes.addView(videoModeButton, LinearLayout.LayoutParams(0, dp(30), 1f).apply { marginEnd = dp(2) })
+        modes.addView(photoModeButton, LinearLayout.LayoutParams(0, dp(30), 1f))
+        rail.addView(modes, LinearLayout.LayoutParams(MATCH_PARENT, dp(32)))
         updateFlashUi()
         updateNightVisionUi()
         updateModeButtons()
