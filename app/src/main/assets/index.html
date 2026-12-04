@@ -838,8 +838,8 @@
   }
   let zoomHoldTimer = null;
   function stepZoom(direction) {
-    const step = Math.max(0.05, state.zoom * 0.055);
-    const next = Math.max(1, Math.min(state.maxZoom, state.zoom * (direction > 0 ? 1 + step : 1 / (1 + step))));
+    const step = Math.max(0.04, Math.min(0.25, state.maxZoom / 100));
+    const next = Math.max(1, Math.min(state.maxZoom, state.zoom + direction * step));
     if (Math.abs(next - state.zoom) < 0.001) return;
     state.zoom = next;
     renderStatus();
