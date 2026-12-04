@@ -203,7 +203,7 @@ if "private fun recordInputFrameRate()" not in text:
     text = text.replace(anchor, FPS_MONITOR + anchor, 1)
 text = replace_once(
     text,
-    "    private fun analyze(image: ImageProxy) {\n         try {\n",
+    "    private fun analyze(image: ImageProxy) {\n        try {\n",
     "    private fun analyze(image: ImageProxy) {\n         recordInputFrameRate()\n         try {\n",
     "measure processed camera frames"
 )
