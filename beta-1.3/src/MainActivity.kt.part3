@@ -1,0 +1,161 @@
+                MotionEvent.ACTION_DOWN -> {
+                    playClick()
+                    applyZoom(zoomTarget + direction * 0.04f)
+                    val loop = object : Runnable {
+                        override fun run() {
+                            applyZoom(zoomTarget + direction * 0.035f)
+                            zoomHandler.postDelayed(this, 35L)
+                        }
+                    }
+                    runnable = loop
+                    zoomHandler.postDelayed(loop, 140L)
+                    true
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    runnable?.let { zoomHandler.removeCallbacks(it) }
+                    runnable = null
+                    true
+                }
+                else -> true
+            }
+        }
+    }
+
+    private fun cycleOsd() {
+        osdMode = when (osdMode) {
+            VhsFrameProcessor.OSD_FULL -> VhsFrameProcessor.OSD_DATE_TIME
+            VhsFrameProcessor.OSD_DATE_TIME -> VhsFrameProcessor.OSD_OFF
+            else -> VhsFrameProcessor.OSD_FULL
+        }
+        osdButton.text = when (osdMode) {
+            VhsFrameProcessor.OSD_FULL -> "OSD\n1"
+            VhsFrameProcessor.OSD_DATE_TIME -> "OSD\n2"
+            else -> "OSD\nOFF"
+        }
+        osdButton.stateStyle(osdMode != VhsFrameProcessor.OSD_OFF, VhsPalette.faceTop)
+        playClick()
+    }
+
+    private fun cycleFlashNightVision() {
+        lightMode = (lightMode + 1) % 3
+        when (lightMode) {
+            0 -> {
+                setTorch(false)
+                nightVisionActive = false
+                flashButton.text = "FLASH"
+                flashButton.stateStyle(false, VhsPalette.yellow)
+            }
+            1 -> {
+                nightVisionActive = false
+                setTorch(true)
+                flashButton.text = "FLASH\nON"
+                flashButton.stateStyle(true, VhsPalette.yellow)
+                if (!torchSupported()) toast("Flash is not available on this camera")
+            }
+            2 -> {
+                setTorch(false)
+                nightVisionActive = true
+                flashButton.text = "NIGHT\nVISION"
+                flashButton.stateStyle(true, 0xFFB7E9B7.toInt())
+            }
+        }
+        glRenderer.setEffects(false, fisheyeEnabled)
+        playClick()
+    }
+
+    private fun setTorch(enabled: Boolean) {
+        val supported = torchSupported()
+        val active = enabled && supported
+        try { boundCamera?.cameraControl?.enableTorch(active) } catch (_: Exception) { }
+    }
+
+    private fun torchSupported() = boundCamera?.cameraInfo?.hasFlashUnit() == true
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.BLACK) }
+        root.addView(buildLeftRail(), LinearLayout.LayoutParams(0, MATCH_PARENT, 0.105f))
+
+        val center = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setBackgroundColor(Color.BLACK) }
+        val preview = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        glRenderer = FrameRenderer(frameStore)
+        glView = GLSurfaceView(this).apply {
+            setEGLContextClientVersion(3)
+            setRenderer(glRenderer)
+            renderMode = GLSurfaceView.RENDERMODE_WHEN_DIRTY
+        }
+        val touchSurface = TrackingGestureView(this, { trackingLevel to noiseLevel }) { track, noise -> setTrackingNoise(track, noise) }
+        preview.addView(glView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        preview.addView(touchSurface, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        center.addView(preview, LinearLayout.LayoutParams(0, MATCH_PARENT, 1f))
+        center.addView(buildAuxRail(), LinearLayout.LayoutParams(dp(74), MATCH_PARENT))
+        root.addView(center, LinearLayout.LayoutParams(0, MATCH_PARENT, 0.79f))
+        root.addView(buildRightRail(), LinearLayout.LayoutParams(0, MATCH_PARENT, 0.105f))
+        setContentView(root)
+        glRenderer.setEffects(false, fisheyeEnabled)
+    }
+
+    private fun buildLeftRail(): View {
+        val rail = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(7), dp(8), dp(7), dp(8)); setBackgroundColor(VhsPalette.rail)
+        }
+        rail.addView(TextView(this).apply {
+            text = "VHS\nCAM"; gravity = Gravity.CENTER; setTextColor(Color.WHITE); textSize = 17f
+            typeface = android.graphics.Typeface.create("sans-serif-condensed", android.graphics.Typeface.BOLD)
+        }, LinearLayout.LayoutParams(MATCH_PARENT, dp(74)))
+        rail.addView(railLabel("CONFIG"), LinearLayout.LayoutParams(MATCH_PARENT, dp(27)))
+        val config = VhsButton(this, "⚙").apply { textSize = 24f; setOnClickListener { playClick(); showSettingsDialog() } }
+        rail.addView(config, LinearLayout.LayoutParams(MATCH_PARENT, dp(66)).apply { bottomMargin = dp(15) })
+        rail.addView(railLabel("ZOOM"), LinearLayout.LayoutParams(MATCH_PARENT, dp(26)))
+        val rocker = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF24262A.toInt()); cornerRadius = dp(14).toFloat(); setStroke(dp(2), 0xFF08090A.toInt())
+            }
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+        }
+        val tele = VhsButton(this, "T").apply { textSize = 24f }
+        val wide = VhsButton(this, "W").apply { textSize = 24f }
+        installZoomHold(tele, +1f)
+        installZoomHold(wide, -1f)
+        rocker.addView(tele, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        rocker.addView(View(this).apply { setBackgroundColor(0xFF111214.toInt()) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)))
+        rocker.addView(wide, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+        rail.addView(rocker, LinearLayout.LayoutParams(MATCH_PARENT, dp(170)))
+        zoomReadout = TextView(this).apply { text = "T → IN  W → OUT"; textSize = 8f; gravity = Gravity.CENTER; setTextColor(VhsPalette.muted) }
+        rail.addView(zoomReadout, LinearLayout.LayoutParams(MATCH_PARENT, dp(26)))
+        return rail
+    }
+
+    private fun buildAuxRail(): View {
+        val rail = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(4), dp(12), dp(4), dp(12)); setBackgroundColor(Color.BLACK)
+        }
+        osdButton = VhsButton(this, "OSD\n1").apply { textSize = 12f; setOnClickListener { cycleOsd() } }
+        rail.addView(osdButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(64)).apply { bottomMargin = dp(10) })
+        val tune = VhsButton(this, "☷\nTUNE").apply { textSize = 12f; setOnClickListener { playClick(); showTuneDialog() } }
+        rail.addView(tune, LinearLayout.LayoutParams(MATCH_PARENT, dp(88)).apply { bottomMargin = dp(10) })
+        fpsButton = VhsButton(this, "30\nFPS").apply { textSize = 14f; setOnClickListener { playClick(); targetFps = if (targetFps == 30) 60 else 30; fpsButton.text = "${targetFps}\nFPS"; bindCamera() } }
+        rail.addView(fpsButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(64)).apply { bottomMargin = dp(10) })
+        resolutionButton = VhsButton(this, "HD").apply { textSize = 17f; setOnClickListener {
+            playClick(); resolutionIndex = (resolutionIndex + 1) % requestedSizes.size
+            text = when (resolutionIndex) { 0 -> "SD"; 1 -> "HD"; else -> "FHD" }
+            bindCamera()
+        } }
+        rail.addView(resolutionButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(64)))
+        return rail
+    }
+
+    private fun buildRightRail(): View {
+        val rail = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(7), dp(8), dp(7), dp(8)); setBackgroundColor(VhsPalette.rail)
+        }
+        rail.addView(railLabel("SWITCH"), LinearLayout.LayoutParams(MATCH_PARENT, dp(24)))
+        cameraSwitchButton = VhsButton(this, "↔").apply { textSize = 24f; setOnClickListener {
+            playClick()
+            if (availableCameras.isNotEmpty()) { selectedCameraIndex = (selectedCameraIndex + 1) % availableCameras.size; bindCamera() }
+        } }
+        rail.addView(cameraSwitchButton, LinearLayout.LayoutParams(MATCH_PARENT, dp(62)).apply { bottomMargin = dp(12) })
+
