@@ -36,12 +36,12 @@ jobs:
           from pathlib import Path
           p = Path("ntsc-android/app/src/main/java/com/ntscandroid/app/MainActivity.kt")
           s = p.read_text()
-          s = s.replace("import android.util.Range", "import android.util.Range\nimport android.hardware.camera2.CaptureRequest\nimport androidx.camera.camera2.interop.Camera2Interop")
-          s = s.replace("                .setTargetFrameRate(Range(rate, rate))\n", "")
-          s = s.replace(
-              "            return builder.build().also { it.setAnalyzer(analysisExecutor) { image -> analyze(image) } }",
-              "            Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(rate, rate))\n            return builder.build().also { analysis: ImageAnalysis -> analysis.setAnalyzer(analysisExecutor) { image: ImageProxy -> analyze(image) } }"
-          )
+          nl = chr(10)
+          s = s.replace("import android.util.Range", "import android.util.Range" + nl + "import android.hardware.camera2.CaptureRequest" + nl + "import androidx.camera.camera2.interop.Camera2Interop")
+          s = s.replace("                .setTargetFrameRate(Range(rate, rate))" + nl, "")
+          old = "            return builder.build().also { it.setAnalyzer(analysisExecutor) { image -> analyze(image) } }"
+          new = "            Camera2Interop.Extender(builder).setCaptureRequestOption(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(rate, rate))" + nl + "            return builder.build().also { analysis: ImageAnalysis -> analysis.setAnalyzer(analysisExecutor) { image: ImageProxy -> analyze(image) } }"
+          s = s.replace(old, new)
           p.write_text(s)
           PY
 
