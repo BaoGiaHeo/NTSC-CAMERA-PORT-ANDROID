@@ -296,13 +296,15 @@ pub extern "system" fn Java_com_ntscandroid_app_NtscrtNative_nativeProcessPrepar
             )?);
             session.settings_size = Some((pw as u32, ph as u32));
         }
-        let settings = session.settings_cache.as_mut().expect("settings cache created");
+        let mut settings = session.settings_cache.take().expect("settings cache created");
         settings.frame = frame;
         if let Some(digital) = settings.digital.as_mut() {
             digital.frame = frame as i64;
         }
 
-        let rendered = session.engine.render(settings, (pw as u32, ph as u32))?;
+        let rendered_result = session.engine.render(&settings, (pw as u32, ph as u32));
+        session.settings_cache = Some(settings);
+        let rendered = rendered_result?;
         let full = if rendered.width == sw as u32 && rendered.height == sh as u32 {
             rendered.rgba
         } else {
