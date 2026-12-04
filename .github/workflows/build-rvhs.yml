@@ -144,6 +144,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             ntsc-android/native/target
+            ${{ runner.temp }}/NTSCRT-0.30.3/port/target
           key: cargo-rvhs-${{ runner.os }}-${{ hashFiles('ntsc-android/native/**/Cargo.toml') }}
 
       - name: Install cargo-ndk
