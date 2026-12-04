@@ -192,8 +192,18 @@ m = method(
             updateFlashUi()
         }
         updateNightVisionUi()
+        setNightExposure(nightVisionActive)
         saveSavedSettings()
         playClick()
+    }
+
+    private fun setNightExposure(enabled: Boolean) {
+        try {
+            val camera = boundCamera ?: return
+            val range = camera.cameraInfo.exposureState.exposureCompensationRange
+            val index = if (enabled) range.upper else 0.coerceIn(range.lower, range.upper)
+            camera.cameraControl.setExposureCompensationIndex(index)
+        } catch (_: Throwable) { }
     }
 
 ''',
@@ -883,11 +893,11 @@ f = once(f, "    private fun applyFisheye(bitmap: Bitmap, w: Int, h: Int) {",
     "    fun setFisheyeStrength(value: Float) { requestedFisheyeStrength = value.coerceIn(0f, 0.35f) }\n\n    private fun applyFisheye(bitmap: Bitmap, w: Int, h: Int) {",
     "fisheye setting method")
 f = once(f, "        val strength = 0.12f\n",
-    "        val strength = requestedFisheyeStrength.coerceIn(0f, 0.35f)\n",
-    "use configurable fisheye")
-f = once(f, "        if (remapWidth == w && remapHeight == h && fisheyeMap.size == w * h) return",
-    "        if (remapWidth == w && remapHeight == h && fisheyeMap.size == w * h && cachedFisheyeStrength == strength) return",
-    "invalidate fisheye map on strength")
+    "        val cornerNormalization = 1f / (1f + strength * 2f)\n",
+    "remove fixed fisheye strength")
+f = once(f, "    private fun ensureFisheyeMap(w: Int, h: Int) {\n        if (remapWidth == w && remapHeight == h && fisheyeMap.size == w * h) return",
+    "    private fun ensureFisheyeMap(w: Int, h: Int) {\n        val strength = requestedFisheyeStrength.coerceIn(0f, 0.35f)\n        if (remapWidth == w && remapHeight == h && fisheyeMap.size == w * h && cachedFisheyeStrength == strength) return",
+    "move strength before fisheye cache guard")
 f = once(f, "        remapWidth = w\n        remapHeight = h\n",
     "        remapWidth = w\n        remapHeight = h\n        cachedFisheyeStrength = strength\n",
     "remember fisheye map strength")
