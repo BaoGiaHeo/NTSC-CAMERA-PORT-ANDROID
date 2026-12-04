@@ -410,9 +410,9 @@ HELPERS = r'''
                 list.addView(TextView(this).apply { text = label; textSize = 12f; setTextColor(Color.WHITE) })
                 when (type) {
                     "slider" -> {
-                        val min = control?.optDouble("min", item.optDouble("min", 0.0)) ?: item.optDouble("min", 0.0)
-                        val max = control?.optDouble("max", item.optDouble("max", 1.0)) ?: item.optDouble("max", 1.0)
-                        if (max <= min) continue
+                        val minValue = control?.optDouble("min", item.optDouble("min", 0.0)) ?: item.optDouble("min", 0.0)
+                        val maxValue = control?.optDouble("max", item.optDouble("max", 1.0)) ?: item.optDouble("max", 1.0)
+                        if (maxValue <= minValue) continue
                         val unit = control?.optString("unit", "") ?: ""
                         val valueText = TextView(this).apply { textSize = 10f; setTextColor(VhsPalette.muted) }
                         fun updateText(v: Double) { valueText.text = String.format(Locale.US, "%.3f %s", v, unit).trim() }
@@ -420,12 +420,12 @@ HELPERS = r'''
                         list.addView(valueText)
                         val seek = SeekBar(this).apply {
                             max = 1000
-                            progress = (((value - min) / (max - min)).coerceIn(0.0, 1.0) * 1000).toInt()
+                            progress = (((value - minValue) / (maxValue - minValue)).coerceIn(0.0, 1.0) * 1000).toInt()
                         }
                         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                             override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
                                 if (!fromUser) return
-                                val v = min + (max - min) * progress / 1000.0
+                                val v = minValue + (maxValue - minValue) * progress / 1000.0
                                 updateText(v)
                                 writeNtscrtValue(stage, id, v)
                             }
