@@ -581,7 +581,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun setFlash(enabled: Boolean) {
-        val current = camera
+        val current = camera ?: run {
+            notifyJs("onNativeFlashChanged", "false")
+            notifyJs("onNativeError", "Camera is not ready for flash")
+            return
+        }
         if (!cameraHasFlash(current)) {
             flashEnabled = false
             notifyJs("onNativeFlashChanged", "false")
