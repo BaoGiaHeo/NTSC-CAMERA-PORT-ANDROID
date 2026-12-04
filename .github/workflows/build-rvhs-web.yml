@@ -1,0 +1,74 @@
+name: Build RVHS 1.6 Web App
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "rvhs-web/index.html"
+      - "rvhs-1.6/**"
+      - ".github/workflows/build-rvhs-web.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download repository source snapshot
+        run: |
+          curl -fL --retry 3 "https://codeload.github.com/BaoGiaHeo/NTSC-CAMERA-PORT-ANDROID/zip/refs/heads/main?run=${GITHUB_RUN_ID}" -o "$RUNNER_TEMP/source.zip"
+          mkdir -p "$RUNNER_TEMP/source"
+          unzip -q "$RUNNER_TEMP/source.zip" -d "$RUNNER_TEMP/source"
+          SOURCE_DIR="$(find "$RUNNER_TEMP/source" -mindepth 1 -maxdepth 1 -type d | head -n 1)"
+          cp -a "$SOURCE_DIR/." "$GITHUB_WORKSPACE/"
+
+      - name: Validate HTML and JavaScript
+        run: |
+          test -s rvhs-1.6/index.html
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          html = Path("rvhs-1.6/index.html").read_text()
+          match = re.search(r"<script>([\\s\\S]*?)</script>", html)
+          if not match:
+              raise SystemExit("inline JavaScript block missing")
+          Path("/tmp/rvhs-main.js").write_text(match.group(1))
+          checks = {
+              "version 1.6": "<title>RVHS 1.6</title>" in html,
+              "getUserMedia": "getUserMedia" in html,
+              "WebGL shared renderer": "function renderFilter(" in html,
+              "video frame callback": "requestVideoFrameCallback" in html,
+              "exact FPS request": "frameRate:{exact:fps}" in html,
+              "VGA 480 / WGA 360": 'q==="vga"?480:360' in html,
+              "packed uniforms": "uniform vec4 uP[12]" in html,
+              "independent filter states": "filterStates" in html and "draftStates" in html,
+              "official 46 preset labels": "snappy jerks w CRT 2 seconds" in html,
+              "no source/license menu": "Source code & licenses" not in html,
+          }
+          for label, ok in checks.items():
+              print(("PASS" if ok else "FAIL") + ": " + label)
+          if not all(checks.values()):
+              raise SystemExit(1)
+          if re.search(r"\\b(?:720p|1080p)\\b", html, re.I):
+              raise SystemExit("720p/1080p choices must not be present")
+          PY
+          node --check /tmp/rvhs-main.js
+
+      - name: Package standalone web app
+        run: |
+          zip -j RVHS-1.6-web.zip rvhs-1.6/index.html rvhs-1.6/README.md
+          sha256sum rvhs-1.6/index.html RVHS-1.6-web.zip
+
+      - name: Upload RVHS 1.6 web app
+        uses: actions/upload-artifact@v4
+        with:
+          name: rvhs-1.6-web
+          path: |
+            rvhs-1.6/index.html
+            rvhs-1.6/README.md
+            RVHS-1.6-web.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 6
