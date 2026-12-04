@@ -207,7 +207,6 @@ replace_once("""    private fun cycleFlashNightVision() {
 replace_once("private fun showTuneDialog() {", 'private fun showTuneDialog() { showNtscrtStageControls("ntsc") }\n\n    private fun showLegacyTuneDialog() {', "route TUNE to NTSCRT")
 replace_once('setTitle("NTSC CAM · BETA 1.3")', 'setTitle("NTSC CAM · BETA 1.4")', "Beta version title")
 replace_once('Night Vision is toggled from the Flash button', 'NightShot Plus is toggled from the Flash button', "NightShot menu text")
-replace_once('android.widget.Toast.LENGTH_SHORT)', 'android.widget.Toast.LENGTH_SHORT)', "sanity")
 
 HELPERS = r'''
     private fun prepareNtscrtAssets(): String {
