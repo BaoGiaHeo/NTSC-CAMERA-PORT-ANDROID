@@ -5,9 +5,9 @@ use jni::objects::{JByteBuffer, JClass, JString};
 use jni::sys::{jboolean, jint, jlong};
 use jni::JNIEnv;
 use ntscrt_engine::{
-    glitch::{GlitchParam, Group as GlitchGroup, Kind as GlitchKind, PARAMS as GLITCH_PARAMS},
-    codec::{DigitalFormat, DigitalGroup, DigitalParam, DigitalParamKind},
-    ntsc_default_values, ntsc_settings, CRT_SHADERS, Engine, Image, Look, NtscKind, NtscSetting,
+    glitch::{GlitchParam, Kind as GlitchKind, PARAMS as GLITCH_PARAMS},
+    codec::{DigitalFormat, DigitalParam, DigitalParamKind},
+    ntsc_default_values, ntsc_settings, preset_parameters, CRT_SHADERS, Engine, Image, Look, NtscKind, NtscSetting,
 };
 use serde_json::{json, Map, Value};
 
@@ -49,7 +49,7 @@ fn as_setting_value(setting: &NtscSetting, defaults: &Map<String, Value>) -> Val
             "default":default.as_i64().unwrap_or(0)
         }),
         NtscKind::Group { children } => json!({
-            "type":"group","children":children.iter().map(|c|as_setting_value(c,defaults_with_name(c,defaults))).collect::<Vec<_>>()
+            "type":"group","children":children.iter().map(|c|as_setting_value(c,defaults)).collect::<Vec<_>>()
         }),
         NtscKind::Section { children } => json!({
             "type":"section","children":children.iter().map(|c|as_setting_value(c,defaults_with_name(c,defaults))).collect::<Vec<_>>()
@@ -62,9 +62,6 @@ fn as_setting_value(setting: &NtscSetting, defaults: &Map<String, Value>) -> Val
     Value::Object(out)
 }
 
-fn defaults_with_name<'a>(_setting: &'a NtscSetting, defaults: &'a Map<String, Value>) -> &'a Map<String, Value> {
-    defaults
-}
 
 fn glitch_schema(param: &GlitchParam) -> Value {
     let kind = match param.kind {
@@ -94,7 +91,7 @@ fn digital_schema(param: &DigitalParam) -> Value {
     })
 }
 
-fn schema_json() -> String {
+fn schema_json(shader_dir: &std::path::Path) -> String {
     let defaults = ntsc_default_values();
     let ntsc = ntsc_settings().iter().map(|s|as_setting_value(s,&defaults)).collect::<Vec<_>>();
     let glitch = GLITCH_PARAMS.iter().map(glitch_schema).collect::<Vec<_>>();
@@ -102,9 +99,14 @@ fn schema_json() -> String {
     let formats = DigitalFormat::all().iter().map(|f|json!({
         "id":f.id,"name":f.name,"width":f.width,"description":f.blurb,"values":f.values_map()
     })).collect::<Vec<_>>();
-    let shaders = CRT_SHADERS.iter().map(|(id,name,path)|json!({
-        "id":id,"name":name,"path":path
-    })).collect::<Vec<_>>();
+    let shaders = CRT_SHADERS.iter().map(|(id,name,path)| {
+        let params = preset_parameters(&shader_dir.join(path)).unwrap_or_default().iter().map(|p| json!({
+            "id":p.name,"label":p.name,"description":p.description,
+            "default":p.initial,
+            "control":{"type":"slider","min":p.minimum,"max":p.maximum,"step":p.step,"unit":""}
+        })).collect::<Vec<_>>();
+        json!({"id":id,"name":name,"path":path,"params":params})
+    }).collect::<Vec<_>>();
     json!({
         "version":"0.30.3",
         "ntsc":ntsc,
@@ -157,13 +159,13 @@ fn resize_nearest(image: &Image, width: u32, height: u32) -> Vec<u8> {
 pub extern "system" fn Java_com_ntscandroid_app_NtscrtNative_nativeCreate(
     mut env: JNIEnv, _class: JClass, shader_dir: JString
 ) -> jlong {
-    let result = std::panic::catch_unwind(|| -> anyhow::Result<jlong> {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> anyhow::Result<jlong> {
         let shader_path: String = env.get_string(&shader_dir)?.into();
         std::env::set_var("NTSCRT_BACKEND","vulkan");
         let engine = Engine::new()?;
         let session = Session { engine, look:default_look(), shader_dir:PathBuf::from(shader_path), frame:0 };
         Ok(Box::into_raw(Box::new(Mutex::new(session))) as jlong)
-    });
+    }));
     match result {
         Ok(Ok(ptr)) => ptr,
         Ok(Err(err)) => {
@@ -237,9 +239,10 @@ pub extern "system" fn Java_com_ntscandroid_app_NtscrtNative_nativeProcess(
 
 #[no_mangle]
 pub extern "system" fn Java_com_ntscandroid_app_NtscrtNative_nativeDescribe(
-    env: JNIEnv, _class: JClass
+    mut env: JNIEnv, _class: JClass, shader_dir: JString
 ) -> jni::sys::jstring {
-    match env.new_string(schema_json()) {
+    let path: String = match env.get_string(&shader_dir) { Ok(v) => v.into(), Err(_) => return std::ptr::null_mut() };
+    match env.new_string(schema_json(std::path::Path::new(&path))) {
         Ok(s) => s.into_raw(),
         Err(_) => std::ptr::null_mut()
     }
