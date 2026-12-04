@@ -30,8 +30,9 @@ jobs:
           test -f ntsc-android/settings.gradle.kts
           test -f ntsc-android/native/Cargo.toml
 
-      - name: Apply NTSC Cam Beta 1.2 update
+      - name: Apply NTSC Cam Beta 1.1 base and Beta 1.2 VHS interface
         run: |
+          python3 beta-1.1/apply.py
           python3 beta-1.2/apply.py
           mkdir -p ntsc-android/app/src/main/assets/fonts
           tr -d '\n' < beta-1.2/assets/VCR_OSD_MONO_1.001.ttf.b64 | base64 --decode > ntsc-android/app/src/main/assets/fonts/VCR_OSD_MONO_1.001.ttf
