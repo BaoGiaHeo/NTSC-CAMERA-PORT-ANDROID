@@ -75,14 +75,14 @@ m = once(m, old_call, new_call, "use prepared NTSCRT frame path")
 # finger to stop moving.
 m = once(
     m,
-    "    private var pendingNtscrtApply: Runnable? = null\\n",
-    "    private var pendingNtscrtApply: Runnable? = null\\n"
-    "    private val ntscrtUpdateExecutor = Executors.newSingleThreadExecutor()\\n"
-    "    @Volatile private var ntscrtPendingLookJson = \\\"\\\"\\n"
-    "    @Volatile private var ntscrtPendingLookKey = \\\"NTSC · Default\\\"\\n"
-    "    @Volatile private var ntscrtApplyRevision = 0L\\n"
-    "    @Volatile private var ntscrtLastApplyMs = 0L\\n"
-    "    private var ntscrtApplyScheduled = false\\n",
+    "    private var pendingNtscrtApply: Runnable? = null\n",
+    "    private var pendingNtscrtApply: Runnable? = null\n"
+    "    private val ntscrtUpdateExecutor = Executors.newSingleThreadExecutor()\n"
+    "    @Volatile private var ntscrtPendingLookJson = \"\"\n"
+    "    @Volatile private var ntscrtPendingLookKey = \"NTSC · Default\"\n"
+    "    @Volatile private var ntscrtApplyRevision = 0L\n"
+    "    @Volatile private var ntscrtLastApplyMs = 0L\n"
+    "    private var ntscrtApplyScheduled = false\n",
     "dedicated filter-update executor"
 )
 SCHEDULER = r'''    private fun scheduleNtscrtLookApply(delayMs: Long = 0L) {
@@ -135,11 +135,11 @@ m = method(
     "",
     "remove misleading analyzer-FPS toast"
 )
-m = m.replace("         recordInputFrameRate()\\n", "")
-m = m.replace("    @Volatile private var measuredInputFps = 0\\n", "")
-m = m.replace("    private var fpsWindowStartNs = 0L\\n", "")
-m = m.replace("    private var fpsWindowFrames = 0\\n", "")
-m = m.replace("    private var lastFpsWarningMs = 0L\\n", "")
+m = m.replace("         recordInputFrameRate()\n", "")
+m = m.replace("    @Volatile private var measuredInputFps = 0\n", "")
+m = m.replace("    private var fpsWindowStartNs = 0L\n", "")
+m = m.replace("    private var fpsWindowFrames = 0\n", "")
+m = m.replace("    private var lastFpsWarningMs = 0L\n", "")
 MAIN.write_text(m)
 
 # Patch the Android JNI bridge. Prepared input is already rotated and packed.
@@ -154,8 +154,8 @@ rs = once(
 )
 rs = once(
     rs,
-    "    frame: usize,\\n}",
-    "    frame: usize,\\n    settings_size: Option<(u32, u32)>,\\n    settings_cache: Option<Settings>,\\n}",
+    "    frame: usize,\n}",
+    "    frame: usize,\n    settings_size: Option<(u32, u32)>,\n    settings_cache: Option<Settings>,\n}",
     "cache settings in JNI session"
 )
 rs = once(
