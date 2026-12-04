@@ -838,8 +838,10 @@
   }
   let zoomHoldTimer = null;
   function stepZoom(direction) {
-    const step = Math.max(0.035, state.zoom * 0.045);
-    state.zoom = Math.max(1, Math.min(state.maxZoom, state.zoom + direction * step));
+    const step = Math.max(0.05, state.zoom * 0.055);
+    const next = Math.max(1, Math.min(state.maxZoom, state.zoom * (direction > 0 ? 1 + step : 1 / (1 + step))));
+    if (Math.abs(next - state.zoom) < 0.001) return;
+    state.zoom = next;
     renderStatus();
     dispatchZoom(state.zoom);
   }
@@ -851,14 +853,26 @@
     if (event) event.preventDefault();
     stopZoomHold();
     stepZoom(direction);
-    zoomHoldTimer = setInterval(() => stepZoom(direction), 55);
+    zoomHoldTimer = setInterval(() => stepZoom(direction), 80);
   }
   [['zoomTele',1],['zoomWide',-1]].forEach(([id,direction]) => {
     const button = $(id);
-    button.addEventListener('pointerdown', event => startZoomHold(direction, event));
-    button.addEventListener('pointerup', stopZoomHold);
-    button.addEventListener('pointercancel', stopZoomHold);
-    button.addEventListener('pointerleave', stopZoomHold);
+    if (window.PointerEvent) {
+      button.addEventListener('pointerdown', event => {
+        startZoomHold(direction, event);
+        try { button.setPointerCapture(event.pointerId); } catch (_) {}
+      });
+      button.addEventListener('pointerup', stopZoomHold);
+      button.addEventListener('pointercancel', stopZoomHold);
+      button.addEventListener('lostpointercapture', stopZoomHold);
+    } else {
+      button.addEventListener('touchstart', event => startZoomHold(direction, event), {passive:false});
+      button.addEventListener('touchend', stopZoomHold, {passive:true});
+      button.addEventListener('touchcancel', stopZoomHold, {passive:true});
+    }
+    button.addEventListener('click', event => {
+      if (event.detail === 0) stepZoom(direction);
+    });
     button.addEventListener('contextmenu', event => event.preventDefault());
   });
   window.addEventListener('blur', stopZoomHold);
