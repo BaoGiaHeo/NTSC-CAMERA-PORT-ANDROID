@@ -1,0 +1,54 @@
+name: Export complete source and Git history for Claude handoff
+
+on:
+  push:
+    branches:
+      - claude-handoff-export-20261207
+    paths:
+      - '.github/workflows/claude-handoff-export.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout complete repository history and LFS files
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          lfs: true
+
+      - name: Package source snapshot and all available refs
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p export
+          git ls-files -z | tar --null -T - -czf "export/${{ github.event.repository.name }}-source.tar.gz"
+          git bundle create "export/${{ github.event.repository.name }}-history.bundle" --all
+          git bundle verify "export/${{ github.event.repository.name }}-history.bundle"
+          git ls-files > "export/${{ github.event.repository.name }}-tracked-files.txt"
+          {
+            echo "repository=https://github.com/${{ github.repository }}"
+            echo "export_ref=${{ github.ref_name }}"
+            echo "commit=${{ github.sha }}"
+            echo "exported_at_utc=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "tracked_file_count=$(git ls-files | wc -l)"
+            echo "commit_count_all_refs=$(git rev-list --all --count)"
+            echo "branches:"
+            git branch -a
+            echo "tags:"
+            git tag
+          } > "export/${{ github.event.repository.name }}-manifest.txt"
+          sha256sum export/* > export/SHA256SUMS.txt
+
+      - name: Upload full handoff payload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Claude-Handoff-NTSC-CAMERA-PORT-ANDROID
+          path: export/**
+          if-no-files-found: error
+          retention-days: 90
